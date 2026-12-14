@@ -102,3 +102,22 @@
 - duración: 57.5 s
 - Veredicto: PASA
 
+## 2026-12-14 20:08 — tarea T3 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: 40e0b54
+- Contrato: modificado y aceptado (c3f798c, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: sí) `T3 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_filtro_solo_muestra_atrasados_con_etiqueta --keepdb`
+  - PASA (exit 0, nuevo: sí) `T3 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_abiertos_y_cerrados_nunca_aparecen --keepdb`
+  - PASA (exit 0, nuevo: sí) `T3 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_combinado_con_empleado --keepdb`
+  - PASA (exit 0, nuevo: sí) `T3 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_aislamiento_entre_empresas --keepdb`
+  - PASA (exit 0, nuevo: sí) `T3 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_pendiente_incluye_atrasados --keepdb`
+  - PASA (exit 1, nuevo: —) `T3 [grep-0] grep -n "programada_para__lt=hoy" apps/sitios/panel_views.py apps/visitas/panel_views.py`
+  - PASA (exit 0, nuevo: —) `T3 [grep-1] grep -n "def condicion_atrasado" apps/visitas/consultas_turnos.py`
+  - PASA (exit 0, nuevo: —) `T3 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas apps.sitios --keepdb`
+  - PASA (exit 0, nuevo: —) `T3 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 300 --subtarea T3`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 58.3 s
+- Veredicto: PASA
+
