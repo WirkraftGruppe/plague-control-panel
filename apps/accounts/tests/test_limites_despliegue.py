@@ -3,6 +3,7 @@
 import functools
 import threading
 import time
+import traceback
 from unittest import mock
 
 from django.core.cache import cache, caches
@@ -71,6 +72,18 @@ class CacheDbConReintento(DatabaseCache):
                 return False
             time.sleep(0.005)
         raise AssertionError(f"`add` no pudo insertar {key!r} ni la encontró")
+
+
+def preparar_conexion_del_hilo():
+    """Lecturas sin bloqueo de tabla en la conexión del hilo (solo SQLite).
+
+    En memoria compartida, SQLite bloquea con "table is locked" hasta las
+    lecturas de otras tablas (usuarios, por ejemplo) mientras otra conexión
+    escribe; PostgreSQL no lo hace. Las escrituras siguen siendo atómicas.
+    """
+    if connection.vendor == "sqlite":
+        with connection.cursor() as cursor:
+            cursor.execute("PRAGMA read_uncommitted = 1")
 
 
 CACHES_DB = {
@@ -170,13 +183,14 @@ class ReservaAtomicaTests(TransactionTestCase):
                 from django.test import Client
 
                 cliente = Client()
+                preparar_conexion_del_hilo()
                 barrera.wait(timeout=30)
                 respuesta = cliente.post(
                     URL, {"username": "adm", "password": clave}, REMOTE_ADDR=IP
                 )
                 salida.append(respuesta.status_code)
-            except Exception as error:  # noqa: BLE001 - se reporta en el test
-                errores.append(repr(error))
+            except Exception:  # noqa: BLE001 - se reporta en el test
+                errores.append(traceback.format_exc())
             finally:
                 connection.close()
 

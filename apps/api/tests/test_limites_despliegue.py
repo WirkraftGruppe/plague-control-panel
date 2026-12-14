@@ -1,6 +1,7 @@
 """Límites de la API con caché compartida: grupos de IP y reserva en el token."""
 
 import threading
+import traceback
 from unittest import mock
 
 from django.core.cache import cache, caches
@@ -10,6 +11,7 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.accounts.tests.test_limites_despliegue import preparar_conexion_del_hilo
 from apps.empresas.tests.ayudas import una_empresa
 from apps.sitios.tests.ayudas_empresa import DatosDeDosEmpresas
 
@@ -105,11 +107,12 @@ class ReservaTokenTests(TransactionTestCase):
 
         def intentar():
             try:
+                preparar_conexion_del_hilo()
                 barrera.wait(timeout=30)
                 respuesta = _pedir(Client(), "emp", "203.0.113.5")
                 salida.append(respuesta.status_code)
-            except Exception as error:  # noqa: BLE001 - se reporta en el test
-                errores.append(repr(error))
+            except Exception:  # noqa: BLE001 - se reporta en el test
+                errores.append(traceback.format_exc())
             finally:
                 connection.close()
 
