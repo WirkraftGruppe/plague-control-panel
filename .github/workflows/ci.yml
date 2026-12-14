@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: detach
+          POSTGRES_PASSWORD: detach-prueba
+          POSTGRES_DB: detach_prueba
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U detach -d detach_prueba"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DJANGO_ENV: development
+      DATABASE_URL: postgres://detach:detach-prueba@localhost:5432/detach_prueba
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - name: Librerías del sistema para WeasyPrint
+        run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Lint
+        run: ruff check .
+      - name: Chequeo de Django
+        run: python manage.py check
+      - name: Migraciones al día
+        run: python manage.py makemigrations --check --dry-run
+      - name: Tests
+        run: python manage.py test
