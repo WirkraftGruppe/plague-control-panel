@@ -187,3 +187,31 @@
 - duración: 61.7 s
 - Veredicto: FALLA
 
+## 2026-12-14 20:24 — tarea T1 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: edd0acb
+- Contrato: modificado y aceptado (c3f798c, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.ThrottleTokenGrupoTests.test_ipv6_mismo_64_comparten_balde --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.ThrottleTokenGrupoTests.test_ipv4_mapeadas_distintas_no_comparten_balde --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.CacheCompartidaThrottleTests.test_datos_sin_conexion_se_cuenta_entre_conexiones --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.CacheCompartidaThrottleTests.test_token_se_cuenta_entre_conexiones --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.CacheCompartidaIngresoTests.test_fallos_contados_en_una_conexion_se_ven_en_otra --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ClavesTests.test_claves_usan_salted_hmac --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_rafaga_concurrente_no_supera_el_cupo --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_segunda_ventana_tampoco_supera_el_cupo --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_rafaga_no_evalua_mas_contrasenas_que_el_cupo --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.ReservaTokenTests.test_rafaga_de_token_no_evalua_mas_contrasenas_que_el_cupo --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_ingreso_correcto_suelta_el_lugar --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_falla_con_demo_admin_en_produccion --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_pasa_sin_usuarios_demo --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_sin_tabla_de_usuarios_no_falla --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_check_lleva_etiqueta_database --keepdb`
+  - PASA (exit 1, nuevo: —) `T1 [grep-0] grep -n "hashlib" apps/accounts/limites.py`
+  - PASA (exit 0, nuevo: —) `T1 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts apps.api --keepdb`
+  - PASA (exit 0, nuevo: —) `T1 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 650 --subtarea T1`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 62.1 s
+- Veredicto: PASA
+
