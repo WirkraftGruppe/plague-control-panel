@@ -1,0 +1,341 @@
+# Plan: despliegue en Railway y dos ajustes del panel
+
+- **slug**: `despliegue-railway`
+- **fecha**: 2026-12-14
+- **objetivo**: el usuario puede desplegar Detach en Railway con Postgres siguiendo una guía paso a paso, sin configuraciones inseguras posibles y sin pendientes `despliegue` importantes abiertos; en el panel, Turnos filtra por "Atrasado" y el formulario de producto muestra la dosis habitual en un solo renglón.
+- **fuera de alcance**: ejecutar comandos contra Railway o una base de producción; almacenamiento de objetos (S3); datos de demo en la instancia alojada; cambios de modelo o migraciones por los ajustes del panel ("atrasado" no pasa a ser un estado guardado); certificado, app móvil y pendientes `expo`, `empresa` o `despues`; cambios del contrato de `/api/v1/`.
+- **áreas**: panel | api | infraestructura
+- **ruta**: completo
+- **seguridad**: sí. Toca el ingreso (límites por IP y por usuario, claves de caché), los settings de producción (proxies, hosts, orígenes CSRF, caché compartida), el tope de cuerpo de los POST con archivos y de los logins, la cabecera de caché de la API y el filtro de datos personales del logging. Corre `auditor-seguridad`.
+
+## Contexto mínimo
+
+- **Límites**: `apps/accounts/limites.py` arma las claves con `hashlib.sha256` sin sal (:38-68), `_grupo_de_ip` (:42) no desmapea `::ffff:a.b.c.d` y los baldes hacen get → append → set (no atómico). `IpDelClienteMixin.get_ident` (`apps/api/views.py:39`) usa la IP cruda para `ThrottleToken` (:46) y `ThrottleRenovacion` (:52). `ThrottleDatosSinConexion` (`apps/sitios/api_views.py:307`) y el turno de Nominatim (`apps/sitios/geocodificacion.py:168`) usan la caché `default`: con una `default` compartida quedan compartidos sin tocar su código. Hoy no hay `CACHES` (LocMem, un cupo por proceso).
+- **Settings**: `leer_num_proxies` (`config/settings/base.py:16-29`) acepta 0 y dígitos no ASCII, y el valor se copia a `REST_FRAMEWORK["NUM_PROXIES"]` (:246). `prod.py` solo exige `ALLOWED_HOSTS` y `SITE_URL` no vacías; `dev.py:13` aborta solo con `RAILWAY_ENVIRONMENT`. `DATA_UPLOAD_MAX_NUMBER_FILES = 12` ya está (`base.py:227`), con un comentario que dice `MAX_FOTOS (10)` cuando vale 2 (`apps/visitas/services.py:33`). Los tests de settings arrancan un subproceso con variables de entorno (`config/tests/test_settings.py:33`).
+- **Subidas**: fotos de 8 MB (`apps/visitas/serializers.py:17`), plano de 20 MB y `TIEMPO_MAXIMO_PDF` de 15 s (`apps/sitios/planos.py:15,18`). Los logins (`apps/panel/views.py:73`, `config/admin.py:20`) parsean multipart en `CsrfViewMiddleware` sin tope.
+- **API**: `Cache-Control: no-store` está a mano en 4 vistas; la API se monta en `config/urls.py:9`.
+- **Atrasado**: duplicado en Python (`ListadoVisitas.agrupar`, `apps/visitas/panel_views.py:167`) y en SQL (`apps/sitios/panel_views.py:257`). El filtro de estado ofrece `Visita.Estado.choices` (`panel_views.py:200`, validado en :137).
+- **Producto**: el formulario usa el parcial genérico `templates/panel/partials/formulario.html`; los errores de `Producto.clean` (`apps/productos/models.py:78-88`) son de campo (`unidad_dosis_habitual` y `dosis_habitual`).
+- **Decisiones del usuario (2026-12-14)**: cron horario de `cerrar_visitas_abiertas` (P-trabajo-sin-conexion-17), reserva atómica de los baldes en este plan (P-limites-ingreso-5) y gunicorn con 2 workers.
+- **Pendientes**: `pendientes.py` suma etiquetas y no las quita; para 0 importantes con `despliegue`, los 11 se cierran con `cierra:`; los menores que quedan reciben además `etiqueta: … → despues`.
+
+## Olas
+
+| Ola | Subtareas | Apps (migraciones) |
+|---|---|---|
+| 1 | T1, T2, T3, T4, T5, T6 (integración) | ninguna |
+| 2 | T7, T8, T9 (integración), T10 (settings, principal) | ninguna |
+| 3 | T11, T12 (integración y cierre) | ninguna |
+
+`config/settings/` es del principal: solo lo escriben T6 (middlewares) y T10 (validadores, `CACHES`, `NUM_PROXIES`, `dev.py`), que son del principal y van después de la integración de su ola. T7 entrega los validadores puros en `config/entorno.py`. T8 parte del resultado de CI contra Postgres que deja T6. T11 depende de `VARIABLES_OBLIGATORIAS_PROD` de T7 y del cableado de T10.
+
+## Subtareas
+
+### T1 — Límites de ingreso para caché compartida y chequeo de usuarios demo
+
+- **Ola**: 1
+- **Depende de**: —
+- **Puede tocar**: `apps/accounts/limites.py`, `apps/accounts/red.py`, `apps/accounts/checks.py`, `apps/accounts/apps.py`, `apps/accounts/tests/test_limites.py`, `apps/accounts/tests/test_limites_despliegue.py`, `apps/accounts/tests/test_checks_demo.py`, `apps/api/views.py`, `apps/api/tests/test_limites_despliegue.py`
+- **No puede tocar**: `docs/planes/`, `docs/`, `config/`, `apps/sitios/`, `apps/visitas/`, `apps/panel/`, migraciones
+- **Skill a leer antes**: `.agents/skills/django-conventions/SKILL.md` § Task 8: Testing Django Applications
+- **Worktree**: sí
+- **Presupuesto**: 650 líneas agregadas
+- **Qué hacer**:
+  - `_grupo_de_ip` pasa a ser la función pública `grupo_de_ip`: desmapea `ipv4_mapped` antes de agrupar (IPv4 sola; IPv6 por /64). `IpDelClienteMixin.get_ident` devuelve `grupo_de_ip(ip_del_cliente(request))`, lo que cubre `ThrottleToken` y `ThrottleRenovacion`.
+  - Las claves de caché de los baldes se arman con `django.utils.crypto.salted_hmac` (sal propia, sin SHA-256 crudo).
+  - Reserva atómica: `cache.incr` no es atómico en `DatabaseCache` (get + set, `django/core/cache/backends/base.py:263-273`), así que no se usa. Cada intento reserva un lugar con `cache.add` sobre claves `<balde>:<número de ventana>:<n>` (número de ventana = `int(ahora // ventana)`, n de 0 al cupo − 1, con el timeout de la ventana): la clave nunca se reutiliza, así que en `DatabaseCache` siempre es un INSERT con clave única (un `add` sobre una fila vencida haría SELECT + UPDATE sin lock, `db.py:174-186`), y en LocMem toma un lock. Si ningún `add` entra, el balde está lleno. La reserva se hace en `post`, **antes** de autenticar (panel y admin en `LimiteIngresoMixin`, token en `apps/api/views.py`): una petición sin lugar en algún balde no evalúa la contraseña. Si el ingreso sale bien, se suelta el lugar reservado en los tres baldes (por IP, por usuario y por usuario-IP) y el balde usuario-IP se vacía entero, como hoy `limpiar_usuario_ip`: un ingreso correcto no ocupa lugar. Si falla, queda contado. Ventana fija en lugar de deslizante: se documenta en el docstring.
+  - System check `accounts.E001` registrado en `AccountsConfig.ready` con `Tags.database` (así solo corre cuando el comando pasa `databases`, como `migrate` o `check --database`): con `DEBUG=False` falla si existe un `User` con `username__startswith="demo-"`; con `DEBUG=True` no consulta; si la tabla todavía no existe (`DatabaseError`, primer `migrate` sobre una base vacía), no falla.
+  - Los tests de caché compartida crean dos alias `DatabaseCache` sobre la misma tabla (`override_settings(CACHES=…)` y `createcachetable`) y cuentan en uno y leen en el otro. `ReservaAtomicaTests` es un `TransactionTestCase` sobre `DatabaseCache`, con hilos que intentan a la vez (cada hilo con su conexión, que cierra al terminar), y afirma que se contaron exactamente `cupo` fallos (ni más ni menos: un `DatabaseError` silencioso de `add` no lo satisface). Una segunda ráfaga, después de vencer la primera ventana (tiempo simulado), también cuenta exactamente `cupo`. Además, con N hilos y contraseña errónea, un mock de `authenticate` afirma que la contraseña se evaluó exactamente `cupo` veces. `test_ingreso_correcto_suelta_el_lugar` hace más de `cupo` ingresos correctos desde la misma IP y afirma que los baldes por IP y por usuario siguen vacíos.
+- **Criterios**:
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.ThrottleTokenGrupoTests.test_ipv6_mismo_64_comparten_balde --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.ThrottleTokenGrupoTests.test_ipv4_mapeadas_distintas_no_comparten_balde --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.CacheCompartidaThrottleTests.test_datos_sin_conexion_se_cuenta_entre_conexiones --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.CacheCompartidaThrottleTests.test_token_se_cuenta_entre_conexiones --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.CacheCompartidaIngresoTests.test_fallos_contados_en_una_conexion_se_ven_en_otra --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ClavesTests.test_claves_usan_salted_hmac --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_rafaga_concurrente_no_supera_el_cupo --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_segunda_ventana_tampoco_supera_el_cupo --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_rafaga_no_evalua_mas_contrasenas_que_el_cupo --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.ReservaTokenTests.test_rafaga_de_token_no_evalua_mas_contrasenas_que_el_cupo --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_ingreso_correcto_suelta_el_lugar --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_falla_con_demo_admin_en_produccion --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_pasa_sin_usuarios_demo --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_sin_tabla_de_usuarios_no_falla --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_check_lleva_etiqueta_database --keepdb`
+  - `[grep-0]` `grep -n "hashlib" apps/accounts/limites.py`
+  - `[cmd]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts apps.api --keepdb`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 650 --subtarea T1`
+
+### T2 — Middlewares de cabecera de caché y tope de cuerpo, y filtro de logging
+
+- **Ola**: 1
+- **Depende de**: —
+- **Puede tocar**: `config/middleware.py`, `config/registro.py`, `config/tests/test_middleware_despliegue.py`, `config/tests/test_registro_despliegue.py`
+- **No puede tocar**: `docs/planes/`, `docs/`, `config/settings/`, `config/urls.py`, `config/tests/test_registro.py`, `apps/`
+- **Skill a leer antes**: `.agents/skills/django-conventions/SKILL.md` § Task 8: Testing Django Applications
+- **Worktree**: sí
+- **Presupuesto**: 350 líneas agregadas
+- **Qué hacer**:
+  - `CacheControlApiMiddleware`: toda respuesta cuyo `request.path` empiece con `/api/v1/` sale con `no-store` (también 304 y 4xx). Si la cabecera ya contiene `no-store` (las 4 vistas con `private, no-store`), no se toca; el resto de las rutas no cambia.
+  - `TopeCuerpoMiddleware`, pensado para ir antes de `CsrfViewMiddleware`: decide por `CONTENT_LENGTH` sin leer el cuerpo. 64 KB en `/panel/ingresar/` y `/admin/login/`; en los demás POST, `TAMANO_MAXIMO` de `apps/sitios/planos.py` más 1 MB. Más grande: 413. Un POST con `Transfer-Encoding` y sin `Content-Length` válido: 411.
+  - El test del login con 5 MB usa `Client(enforce_csrf_checks=True)`, exige 413 exacto y afirma con un `mock.patch` que `MultiPartParser.parse` y `TemporaryFileUploadHandler.new_file` nunca se llamaron: un 403 de CSRF no lo satisface.
+  - `FiltroDatosPersonales`: suma coordenadas (`lat`, `lng`, `latitude`, `longitude`), `cookie`, `session`, `teléfono` con tilde, `dni` y `cuil`. Deja de ocultar claves inocuas (`access_count`, `secretaria`) sin perder ninguna de las que oculta hoy: los dígitos separan segmentos (`new_password1`) y se conservan las subcadenas compuestas sensibles (`password`, `contrasena`, `csrfmiddlewaretoken`, `sessionid`). El test existente `FiltroAuditoriaTests.test_claves_por_subcadena_y_sin_mayusculas` no se modifica y sigue pasando.
+  - Los tests registran los middlewares con `modify_settings(MIDDLEWARE=…)`; el cableado en `base.py` lo hace T6.
+- **Criterios**:
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_respuesta_200_lleva_no_store --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_respuesta_304_lleva_no_store --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_respuesta_4xx_lleva_no_store --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_pagina_del_panel_no_cambia_cabeceras --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.TopeCuerpoTests.test_login_con_archivo_de_5mb_da_4xx_sin_escribir_a_disco --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.TopeCuerpoTests.test_admin_login_con_archivo_grande_da_4xx --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.TopeCuerpoTests.test_post_bajo_el_tope_pasa --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.TopeCuerpoTests.test_post_sin_content_length_con_transfer_encoding_da_411 --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_private_no_store_existente_no_se_toca --keepdb`
+  - `[cmd]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_registro.FiltroAuditoriaTests.test_claves_por_subcadena_y_sin_mayusculas --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_registro_despliegue.FiltroDespliegueTests.test_oculta_coordenadas_cookie_sesion_y_telefono --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_registro_despliegue.FiltroDespliegueTests.test_no_oculta_claves_inocuas --keepdb`
+  - `[cmd]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config --keepdb`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 350 --subtarea T2`
+
+### T3 — "Atrasado" con una sola definición y filtro en Turnos
+
+- **Ola**: 1
+- **Depende de**: —
+- **Puede tocar**: `apps/visitas/consultas_turnos.py`, `apps/visitas/panel_views.py`, `apps/visitas/templates/visitas/panel/_listado.html`, `apps/visitas/tests/test_filtro_atrasado.py`, `apps/sitios/panel_views.py`
+- **No puede tocar**: `docs/planes/`, `docs/`, `config/`, `apps/visitas/models.py`, `apps/visitas/migrations/`, `apps/api/`, `apps/accounts/`, `apps/productos/`
+- **Skill a leer antes**: `.agents/skills/django-conventions/SKILL.md` § Task 7: Performance Optimization y § Task 8: Testing Django Applications
+- **Worktree**: sí
+- **Presupuesto**: 300 líneas agregadas
+- **Qué hacer**:
+  - `apps/visitas/consultas_turnos.py`: `condicion_atrasado(hoy)` devuelve `Q(estado=Visita.Estado.PENDIENTE, programada_para__lt=hoy)` y `es_atrasado(visita, hoy)` la versión en Python. Docstring en español.
+  - `ListadoVisitas`: ofrece `("atrasado", "Atrasado")` junto a los estados; con `estado=atrasado` filtra con `condicion_atrasado` y se combina con los demás filtros. "Pendiente" sigue incluyendo los atrasados. `agrupar` usa `es_atrasado`.
+  - `apps/sitios/panel_views.py` `_turnos_de_hoy` usa `condicion_atrasado` en el `Case`.
+  - Tests: el filtro solo (solo pendientes con fecha anterior a hoy, todos con la etiqueta), abiertos y cerrados nunca aparecen, combinado con el filtro de empleado, aislamiento entre empresas y "Pendiente" con atrasados.
+- **Criterios**:
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_filtro_solo_muestra_atrasados_con_etiqueta --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_abiertos_y_cerrados_nunca_aparecen --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_combinado_con_empleado --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_aislamiento_entre_empresas --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_pendiente_incluye_atrasados --keepdb`
+  - `[grep-0]` `grep -n "programada_para__lt=hoy" apps/sitios/panel_views.py apps/visitas/panel_views.py`
+  - `[grep-1]` `grep -n "def condicion_atrasado" apps/visitas/consultas_turnos.py`
+  - `[cmd]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas apps.sitios --keepdb`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 300 --subtarea T3`
+
+### T4 — Renglón "Dosis habitual" en el formulario de producto
+
+- **Ola**: 1
+- **Depende de**: —
+- **Puede tocar**: `apps/productos/templates/productos/panel/formulario.html`, `apps/productos/panel_forms.py`, `apps/productos/tests/test_formulario_dosis.py`
+- **No puede tocar**: `docs/planes/`, `docs/`, `config/`, `apps/productos/models.py`, `apps/productos/migrations/`, `templates/panel/partials/formulario.html`
+- **Skill a leer antes**: `.agents/skills/django-conventions/SKILL.md` § Task 8: Testing Django Applications
+- **Worktree**: sí
+- **Presupuesto**: 150 líneas agregadas
+- **Qué hacer**: el template del producto dibuja los campos visibles como el parcial genérico, pero `dosis_habitual` y `unidad_dosis_habitual` van en un solo renglón con la etiqueta "Dosis habitual", la ayuda "Por ejemplo, 5 ml/l" y los errores de los dos campos en ese renglón. Ambos inputs conservan un `label` accesible. Sin cambio de modelo.
+- **Criterios**:
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos.tests.test_formulario_dosis.RenglonDosisTests.test_un_solo_renglon_dosis_habitual --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos.tests.test_formulario_dosis.RenglonDosisTests.test_numero_sin_unidad_muestra_error_en_el_renglon --keepdb`
+  - `[cmd]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos --keepdb`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 150 --subtarea T4`
+
+### T5 — Workflow de GitHub Actions con Postgres
+
+- **Ola**: 1
+- **Depende de**: —
+- **Puede tocar**: `.github/workflows/ci.yml`
+- **No puede tocar**: `docs/planes/`, `docs/`, `config/`, `apps/`, `requirements.txt`
+- **Skill a leer antes**: `.claude/skills/convenciones-proyecto/SKILL.md` § Comandos
+- **Worktree**: sí
+- **Presupuesto**: 80 líneas agregadas
+- **Qué hacer**: en cada `pull_request` a `main`: servicio `postgres:16` con usuario, clave y base de prueba (valores de prueba, sin secretos); Python 3.13 desde `.python-version`; `pip install -r requirements.txt`; `ruff check .`; `manage.py check`, `manage.py makemigrations --check --dry-run` y `manage.py test` con `DJANGO_ENV=development` y `DATABASE_URL=postgres://…@localhost:5432/…`. Permisos mínimos (`contents: read`).
+- **Criterios**:
+  - `[existe]` `.github/workflows/ci.yml`
+  - `[grep-1]` `grep -n "image: postgres:16" .github/workflows/ci.yml`
+  - `[grep-0]` `grep -n "secrets\." .github/workflows/ci.yml`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 80 --subtarea T5`
+
+### T6 — Integración ola 1 (principal)
+
+- **Ola**: 1 (después de verificar T1 a T5)
+- **Depende de**: T1, T2, T3, T4, T5
+- **Pasos**:
+  1. Revisar `bash .claude/hooks/cambios.sh . <rama_base>` de cada subtarea, no los informes.
+  2. Desde la raíz (en `plan/despliegue-railway`), `bash .claude/hooks/worktree-integrar.sh despliegue-railway T<n> plan/despliegue-railway <ruta>...` por cada subtarea, de a una, con `verificar.py tarea` tras cada integración.
+  3. Commit `T6:` en `config/settings/base.py`: `TopeCuerpoMiddleware` justo después de `SecurityMiddleware`, `CacheControlApiMiddleware` primero de la lista (último en procesar la respuesta) y el comentario de `DATA_UPLOAD_MAX_NUMBER_FILES` corregido a `MAX_FOTOS` (2) más margen.
+  4. `git push -u origin plan/despliegue-railway` y `gh pr create --draft --base main` para que CI corra contra Postgres.
+- **Presupuesto**: `bash .claude/hooks/presupuesto.sh . '<commit_base>' 30 --subtarea T6`
+- **Criterios**:
+  - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T1: integra despliegue-railway-T1"`
+  - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T2: integra despliegue-railway-T2"`
+  - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T3: integra despliegue-railway-T3"`
+  - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T4: integra despliegue-railway-T4"`
+  - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T5: integra despliegue-railway-T5"`
+  - `[grep-1]` `grep -n "config.middleware.TopeCuerpoMiddleware" config/settings/base.py`
+  - `[grep-1]` `grep -n "config.middleware.CacheControlApiMiddleware" config/settings/base.py`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 30 --subtarea T6`
+
+### T7 — Validadores del entorno de producción
+
+- **Ola**: 2
+- **Depende de**: T6
+- **Puede tocar**: `config/entorno.py`, `config/tests/test_entorno.py`
+- **No puede tocar**: `docs/planes/`, `docs/`, `config/settings/`, `config/tests/test_settings.py`, `config/tests/test_empresa.py`, `config/middleware.py`, `config/registro.py`, `apps/`, `railway.json`, `.env.example`
+- **Skill a leer antes**: `.claude/skills/convenciones-proyecto/SKILL.md` § Variables de entorno
+- **Worktree**: sí
+- **Presupuesto**: 300 líneas agregadas
+- **Qué hacer**:
+  - `config/entorno.py`, sin importar settings: un validador puro por variable que recibe el valor crudo (o `None`) y devuelve el valor normalizado o lanza `ImproperlyConfigured` con un mensaje en español que nombra la variable y da un ejemplo válido; y la constante `VARIABLES_OBLIGATORIAS_PROD` (`SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `SITE_URL`, `NUM_PROXIES`, `CORREO_PLATAFORMA`, `MEDIA_ROOT`).
+  - Reglas: `validar_num_proxies` solo dígitos ASCII, entre 1 y 5; `validar_site_url` origen `https` sin ruta, consulta ni fragmento, y no `localhost` ni loopback; `validar_csrf_trusted_origins` lista no vacía, solo `https`, sin `*`; `validar_allowed_hosts` lista no vacía, sin `*`; `validar_no_vacia` para `CORREO_PLATAFORMA` y `MEDIA_ROOT`; `variables_railway(entorno)` devuelve las claves que empiezan con `RAILWAY_`.
+  - Tests unitarios, uno por regla, sin subprocesos.
+- **Criterios**:
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_num_proxies_rechaza_faltante_no_ascii_y_fuera_de_rango --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_site_url_exige_origen_https_sin_ruta_ni_localhost --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_csrf_trusted_origins_solo_https_sin_comodines --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_allowed_hosts_sin_comodin --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_no_vacia_rechaza_vacio_y_espacios --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_variables_railway_detecta_cualquier_prefijo --keepdb`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 300 --subtarea T7`
+
+### T8 — Tests que fallan solo en Postgres
+
+- **Ola**: 2
+- **Depende de**: T6
+- **Puede tocar**: los archivos de test bajo `apps/*/tests/` que fallen solo en Postgres en el run de CI de T6 (`gh run view --log-failed`); la lista exacta se anota en `### Decisiones del plan` antes de delegar. Código que no es de test: solo con contrato modificado.
+- **No puede tocar**: `docs/planes/`, `docs/`, `config/`, `apps/api/`, `.github/`, `requirements.txt`, migraciones
+- **Skill a leer antes**: `.agents/skills/django-conventions/SKILL.md` § Task 8: Testing Django Applications
+- **Worktree**: sí
+- **Presupuesto**: 300 líneas agregadas
+- **Qué hacer**: corregir cada test que falla solo en Postgres (orden sin `order_by`, ids fijos, secuencias, conteos de consultas) sin cambiar lo que prueba. Una falla propia de Linux y no de Postgres (por ejemplo, librerías del sistema) se corrige en `.github/workflows/ci.yml` en T9, no acá. Si el run de T6 ya está en verde, T8 no hace cambios y se anota. Que la suite quede en verde contra Postgres lo comprueba T9 con `gh pr checks`.
+- **Criterios**:
+  - `[cmd]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test --keepdb`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 300 --subtarea T8`
+
+### T9 — Integración ola 2 y CI en verde (principal)
+
+- **Ola**: 2 (después de verificar T7 y T8)
+- **Depende de**: T7, T8
+- **Pasos**:
+  1. Revisar `bash .claude/hooks/cambios.sh . <rama_base>` de cada subtarea, no los informes.
+  2. Desde la raíz, `worktree-integrar.sh` de T7 y después de T8, con `verificar.py tarea` tras cada una.
+  3. Si quedan fallas de CI propias de Linux (no de Postgres), commit `T9:` en `.github/workflows/ci.yml`.
+  4. `git push` de `plan/despliegue-railway` y CI en verde.
+- **Presupuesto**: `bash .claude/hooks/presupuesto.sh . '<commit_base>' 40 --subtarea T9`
+- **Criterios**:
+  - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T7: integra despliegue-railway-T7"`
+  - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T8: integra despliegue-railway-T8"`
+  - `[cmd]` `gh pr checks plan/despliegue-railway`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 40 --subtarea T9`
+
+### T10 — Settings de producción con los validadores (principal)
+
+- **Ola**: 2 (después de T9)
+- **Depende de**: T9
+- **Puede tocar**: `config/settings/base.py`, `config/settings/dev.py`, `config/settings/prod.py`, `config/tests/test_entorno_prod.py`, `config/tests/test_settings.py`, `config/tests/test_empresa.py`
+- **No puede tocar**: `docs/planes/`, `docs/`, `apps/`, `config/entorno.py`, `config/middleware.py`, `config/registro.py`
+- **Worktree**: no (el principal en `plan/despliegue-railway`; dueño de `config/settings/`)
+- **Presupuesto**: 350 líneas agregadas
+- **Qué hacer**: Commits `T10:` del principal (dueño de `config/settings/`): `prod.py` llama a los validadores de `config/entorno.py` y define `CACHES` con `django.core.cache.backends.db.DatabaseCache` en la tabla `cache_detach`; `NUM_PROXIES` se lee en un solo lugar (`base.py`; sale de `REST_FRAMEWORK`); `dev.py` aborta con `variables_railway`; los tests de subproceso en `config/tests/test_entorno_prod.py` (uno por variable faltante o inválida, el arranque válido, la caché en base y `DJANGO_ENV=development` con solo `RAILWAY_PROJECT_ID`; el de `migrate` usa una `DATABASE_URL` SQLite en un directorio temporal por corrida, nunca la `prod-test.sqlite3` fija) y los tests de producción existentes de `config/tests/test_settings.py` y `config/tests/test_empresa.py` con el conjunto válido completo. Al terminar, `git push` y CI en verde.
+- **Criterios**:
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_arranca_con_conjunto_valido --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_sin_num_proxies --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_con_num_proxies_invalido --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_sin_site_url --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_con_site_url_invalida --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_sin_csrf_trusted_origins --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_con_csrf_trusted_origins_invalido --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_con_allowed_hosts_comodin --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_sin_correo_plataforma --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_sin_media_root --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_produccion_usa_cache_en_base_de_datos --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_migrate_de_produccion_sobre_base_vacia_no_falla_el_check --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.DesarrolloEnRailwayTests.test_aborta_con_solo_railway_project_id --keepdb`
+  - `[grep-0]` `grep -n "\"NUM_PROXIES\": NUM_PROXIES" config/settings/base.py`
+  - `[cmd]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config --keepdb`
+  - `[cmd]` `gh pr checks plan/despliegue-railway`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 350 --subtarea T10`
+
+### T11 — Guía de despliegue, `.env.example` y configuración de Railway
+
+- **Ola**: 3
+- **Depende de**: T10
+- **Puede tocar**: `docs/despliegue.md`, `.env.example`, `railway.json`, `railway.cron.json`, `config/tests/test_documentacion_despliegue.py`
+- **No puede tocar**: `docs/planes/`, `config/settings/`, `config/entorno.py`, `apps/`, `.github/`
+- **Skill a leer antes**: `.claude/skills/convenciones-proyecto/SKILL.md` § Variables de entorno
+- **Worktree**: sí
+- **Presupuesto**: 500 líneas agregadas
+- **Qué hacer**:
+  - `railway.json`: `preDeployCommand` con `python manage.py migrate --noinput && python manage.py createcachetable`; `startCommand` `gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 2 --timeout 120` (supera los 15 s del PDF más la subida de un plano de 20 MB con un enlace lento).
+  - `railway.cron.json`: servicio cron con `cronSchedule` `0 * * * *`, `startCommand` `python manage.py cerrar_visitas_abiertas` y `restartPolicyType` `NEVER`; sin `preDeployCommand` (las migraciones las corre solo el servicio web) y sin volumen (el comando no lee `media/`). La guía dice que el servicio cron comparte las variables del web.
+  - `.env.example`: todas las variables que lee un setting, con un ejemplo y su efecto; sin `STORAGE_BACKEND` ni las de AWS.
+  - `docs/despliegue.md` reescrito como pasos numerados para el usuario: proyecto, Postgres, volumen en `/data`; cada variable con un ejemplo (también `ATRASO_MAXIMO_APP_HORAS` y `VISITA_ABIERTA_TOPE_HORAS`, con efecto y valor por defecto); `showmigrations` previo (P-flujo-sitio-15); `migrate` y `createcachetable`; usuario `plataforma`, primera empresa y su administrador; servicio cron con la ruta de su archivo de configuración y una ejecución por hora; comprobaciones posteriores (login, alta de sitio, subida de plano, QR, `/admin/` solo plataforma, ingreso desde la app); dominio definitivo y cambio de `SITE_URL`; respaldo de Postgres y del volumen; volver atrás un despliegue, con la advertencia de `sitios.0005` (P-puntos-control-6).
+- **Criterios**:
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_guia_nombra_las_variables_obligatorias_y_de_horas --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_cron_una_ejecucion_por_hora --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_env_example_sin_variables_que_nadie_lee --keepdb`
+  - `[grep-1]` `grep -n "\-\-workers 2 \-\-timeout 120" railway.json`
+  - `[grep-1]` `grep -n "cronSchedule" railway.cron.json`
+  - `[grep-0]` `grep -n "STORAGE_BACKEND" .env.example`
+  - `[grep-1]` `grep -n "createcachetable" railway.json`
+  - `[grep-0]` `grep -n "preDeployCommand" railway.cron.json`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 500 --subtarea T11`
+
+### T12 — Integración ola 3 y cierre (principal)
+
+- **Ola**: 3 (después de verificar T11)
+- **Depende de**: T11
+- **Pasos**:
+  1. Revisar `bash .claude/hooks/cambios.sh . <rama_base>` de T11 e integrarla desde la raíz.
+  2. En `## Pendientes que deja este plan`: `cierra:` de los 11 importantes y de los menores resueltos; `etiqueta: … → despues` con motivo para los demás; las decisiones `(usuario)` de este plan.
+  3. Push, CI en verde y el PR pasa a listo (`gh pr ready`).
+  4. `verificar.py todo`, `revisor` en modo cierre, `auditor-seguridad`, `medir_metodo.py --registrar` y `cierre: despliegue-railway`.
+- **Presupuesto**: no aplica (solo merges y commits `registro:`)
+- **Criterios**:
+  - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T11: integra despliegue-railway-T11"`
+  - `[cmd]` `gh pr checks plan/despliegue-railway`
+  - `[cmd]` `py -3 .claude/hooks/pendientes.py --etiqueta despliegue --json | py -3 -c "import json,sys; d=json.load(sys.stdin); n=sum(1 for p in d['abiertos'] if p['severidad'] in ('bloqueante','importante')); print(n); sys.exit(1 if n else 0)"`
+
+## Registro de verificación
+
+commit_base: <hash del commit docs(plan): despliegue-railway>
+
+| Tarea | Estado | Commit | Recibo |
+|---|---|---|---|
+| T1 | pendiente | | |
+| T2 | pendiente | | |
+| T3 | pendiente | | |
+| T4 | pendiente | | |
+| T5 | pendiente | | |
+| T6 | pendiente | | |
+| T7 | pendiente | | |
+| T8 | pendiente | | |
+| T9 | pendiente | | |
+| T10 | pendiente | | |
+| T11 | pendiente | | |
+| T12 | pendiente | | |
+
+### Revisiones
+
+| Fecha | Modo | Bloqueantes | Decisiones | Menores |
+|---|---|---|---|---|
+| 2026-12-14 19:20 | plan | 6 | 0 | 4 |
+| 2026-12-14 19:23 | plan | 1 | 0 | 4 |
+| 2026-12-14 19:23 | plan | 1 | 0 | 1 |
+| 2026-12-14 19:24 | plan | 0 | 0 | 3 |
+
+Auditoría: pendiente
+Hallazgos: pendiente
+
+### Decisiones del plan
+
+## Pendientes que deja este plan
+
+### Problemas
+
+### Decisiones
+
+- 2026-12-14 — `cerrar_visitas_abiertas` corre como servicio cron de Railway una vez por hora — con uno diario el tope real llega a 60 h (P-trabajo-sin-conexion-17) — (usuario) — reemplaza a: (nada)
+- 2026-12-14 — la reserva atómica de los baldes de ingreso (P-limites-ingreso-5) entra en el plan de despliegue — con caché compartida una ráfaga concurrente pasaría el cupo — (usuario) — reemplaza a: (nada)
+- 2026-12-14 — gunicorn corre con 2 workers en Railway — el hijo del rasterizado de PDF puede usar 2 GiB; más workers suben memoria y costo — (usuario) — reemplaza a: (nada)
+- 2026-12-14 — los baldes de ingreso pasan de ventana deslizante a ventana fija — la reserva atómica con `cache.add` lo exige; en el borde de ventana se admite hasta el doble del cupo — (usuario) — reemplaza a: (nada)
+
+### Cierra
