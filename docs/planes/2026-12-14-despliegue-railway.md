@@ -296,7 +296,7 @@
 
 ## Registro de verificación
 
-commit_base: <hash del commit docs(plan): despliegue-railway>
+commit_base: 868d148
 
 | Tarea | Estado | Commit | Recibo |
 |---|---|---|---|
