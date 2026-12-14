@@ -6,22 +6,54 @@ from collections.abc import Mapping
 
 from django.db.models import Model
 
-# Fragmentos que, contenidos en el nombre de una clave, marcan su valor como sensible.
-FRAGMENTOS_SENSIBLES = (
+# Palabras que, como segmento de una clave, marcan su valor como sensible. Los
+# segmentos se separan por guiones, guiones bajos y dígitos (`new_password1`);
+# admiten plural. `secretaria` o `circuito` no coinciden.
+PALABRAS_SENSIBLES = (
     "password",
     "contrasena",
     "contraseña",
     "token",
-    "access",
-    "refresh",
     "secret",
     "authorization",
     "cuit",
+    "cuil",
+    "dni",
+    "lat",
+    "lng",
     "latitud",
     "longitud",
+    "latitude",
+    "longitude",
     "telefono",
+    "teléfono",
     "contacto",
+    "cookie",
+    "session",
 )
+# Claves que solo son sensibles enteras: `access_count` no lo es.
+CLAVES_SENSIBLES = ("access", "refresh")
+# Subcadenas compuestas sensibles, aunque no queden separadas en segmentos.
+FRAGMENTOS_COMPUESTOS = (
+    "password",
+    "contrasena",
+    "contraseña",
+    "csrfmiddlewaretoken",
+    "csrftoken",
+    "sessionid",
+    "accesstoken",
+    "refreshtoken",
+    "authtoken",
+    "secretkey",
+    "latitud",
+    "longitud",
+    "latitude",
+    "longitude",
+    "telefono",
+    "teléfono",
+)
+_SEPARADOR = re.compile(r"[^a-zñáéíóúü]+")
+_SENSIBLE = re.compile(r"(?:%s)s?" % "|".join(PALABRAS_SENSIBLES))
 OCULTO = "[oculto]"
 # Detalle de IntegrityError de PostgreSQL: "Key (cuit)=(2012…) already exists".
 _CLAVE_VALOR_DB = re.compile(r"Key \(([^)]*)\)=\(.*?\)(?= |$|\.)")
@@ -39,8 +71,14 @@ _ESTANDAR = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {
 
 
 def _es_sensible(clave):
-    return isinstance(clave, str) and any(
-        f in clave.lower() for f in FRAGMENTOS_SENSIBLES
+    if not isinstance(clave, str):
+        return False
+    minuscula = clave.lower()
+    segmentos = [x for x in _SEPARADOR.split(minuscula) if x]
+    return (
+        "_".join(segmentos) in CLAVES_SENSIBLES
+        or any(f in minuscula for f in FRAGMENTOS_COMPUESTOS)
+        or any(_SENSIBLE.fullmatch(x) for x in segmentos)
     )
 
 
