@@ -7,7 +7,7 @@ Mergeado: docs/ideas (PR #15), coordinacion-operarios (PR #14), trabajo-sin-cone
 ## Carriles
 | Plan | Rama | Worktree | Sesión |
 |---|---|---|---|
-| despliegue-railway | plan/despliegue-railway | raíz (sin worktrees de subtarea) | libre: lo ejecuta otra sesión |
+| despliegue-railway | plan/despliegue-railway | raíz + `worktrees/despliegue-railway-T<n>` | ocupado: sesión de ejecución 2026-12-14 (ola 1) |
 
 ## Pendiente inmediato
 - En cada entorno, `manage.py migrate`: `visitas.0003` y `0004` (#13) y `productos.0002` y `visitas.0005` (#14). En desarrollo ya están aplicadas.
