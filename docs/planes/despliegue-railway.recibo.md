@@ -135,3 +135,17 @@
 - duración: 11.4 s
 - Veredicto: PASA
 
+## 2026-12-14 20:11 — tarea T5 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: a3dce6d
+- Contrato: modificado y aceptado (c3f798c, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: —) `T5 [existe] .github/workflows/ci.yml`
+  - PASA (exit 0, nuevo: —) `T5 [grep-1] grep -n "image: postgres:16" .github/workflows/ci.yml`
+  - PASA (exit 1, nuevo: —) `T5 [grep-0] grep -n "secrets\." .github/workflows/ci.yml`
+  - PASA (exit 0, nuevo: —) `T5 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 80 --subtarea T5`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 1.1 s
+- Veredicto: PASA
+
