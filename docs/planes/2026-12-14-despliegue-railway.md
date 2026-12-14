@@ -327,6 +327,13 @@ Hallazgos: pendiente
 
 ### Decisiones del plan
 
+- 2026-12-14 — T5: el workflow instala `libpango-1.0-0` y `libpangoft2-1.0-0` con apt — WeasyPrint las necesita en ubuntu-latest; es una falla propia de Linux y cae en el archivo de T5 — (agente) — reemplaza a: (nada)
+- 2026-12-14 — T4: el renglón "Dosis habitual" muestra "Por ejemplo, 5 ml/l" y además el `help_text` existente de `dosis_habitual` — el contrato no prohíbe conservar la explicación de dosis y cantidad, y `test_dosis_habitual.py:82` la exige — (agente) — reemplaza a: (nada)
+- 2026-12-14 — T1: los tests de ráfaga usan un backend `DatabaseCache` con reintento ante "table is locked" y `PRAGMA read_uncommitted` en los hilos, solo con SQLite — SQLite en memoria compartida bloquea al instante en lugar de esperar; la atomicidad probada sigue siendo la del INSERT con clave única, y en CI corre sobre Postgres — (agente) — reemplaza a: (nada)
+- 2026-12-14 — T2: en `/api/v1/` el 413 y el 411 de `TopeCuerpoMiddleware` salen como `Response` de DRF con `{"detalle", "campos"}` — `docs/contrato-api.md` y el test existente de `CrearRevisionTests` exigen ese formato — (agente) — reemplaza a: (nada)
+- 2026-12-14 — el ajuste de `config/tests/test_settings.py` por el orden de middlewares se adelanta como commit `T10:` justo después de T6 — sin él CI no puede quedar en verde en T9 y T8 no puede tocar `config/` — (agente) — reemplaza a: (nada)
+- 2026-12-14 — en T10 `CACHES` de producción fija `MAX_ENTRIES` alto para `DatabaseCache` — con el valor por defecto (300) cada intento fallido reserva hasta decenas de claves y el cull podría desalojar reservas de los baldes — (agente) — reemplaza a: (nada)
+
 ## Pendientes que deja este plan
 
 ### Problemas
