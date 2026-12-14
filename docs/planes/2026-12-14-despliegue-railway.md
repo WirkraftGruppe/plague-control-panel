@@ -101,7 +101,7 @@
 
 - **Ola**: 1
 - **Depende de**: —
-- **Puede tocar**: `apps/visitas/consultas_turnos.py`, `apps/visitas/panel_views.py`, `apps/visitas/templates/visitas/panel/_listado.html`, `apps/visitas/tests/test_filtro_atrasado.py`, `apps/sitios/panel_views.py`
+- **Puede tocar**: `apps/visitas/consultas_turnos.py`, `apps/visitas/panel_views.py`, `apps/visitas/templates/visitas/panel/_listado.html`, `apps/visitas/tests/test_filtro_atrasado.py`, `apps/sitios/panel_views.py`, `apps/visitas/tests/test_panel_rediseno.py` (solo `TurnosAgrupadosTests.test_atrasados_primero_en_hoy_con_chip` y `test_realizados_incluye_cancelados_y_pagina`: buscan la etiqueta de la fila, no el texto en toda la página)
 - **No puede tocar**: `docs/planes/`, `docs/`, `config/`, `apps/visitas/models.py`, `apps/visitas/migrations/`, `apps/api/`, `apps/accounts/`, `apps/productos/`
 - **Skill a leer antes**: `.agents/skills/django-conventions/SKILL.md` § Task 7: Performance Optimization y § Task 8: Testing Django Applications
 - **Worktree**: sí
