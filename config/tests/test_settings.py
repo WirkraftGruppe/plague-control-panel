@@ -226,7 +226,10 @@ class DespliegueTests(SimpleTestCase):
 
     def test_prod_whitenoise_despues_de_security_y_storages(self):
         r = self._leer_prod(
-            "s.MIDDLEWARE[:2], s.STORAGES['staticfiles']['BACKEND'],"
+            # Desde SecurityMiddleware: CacheControlApiMiddleware va antes (T6).
+            "s.MIDDLEWARE[s.MIDDLEWARE.index("
+            "'django.middleware.security.SecurityMiddleware'):][:2],"
+            " s.STORAGES['staticfiles']['BACKEND'],"
             " s.STORAGES['default']['BACKEND']"
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
