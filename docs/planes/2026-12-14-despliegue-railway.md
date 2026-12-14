@@ -158,6 +158,7 @@
 
 - **Ola**: 1 (después de verificar T1 a T5)
 - **Depende de**: T1, T2, T3, T4, T5
+- **Puede tocar**: `config/settings/base.py`
 - **Pasos**:
   1. Revisar `bash .claude/hooks/cambios.sh . <rama_base>` de cada subtarea, no los informes.
   2. Desde la raíz (en `plan/despliegue-railway`), `bash .claude/hooks/worktree-integrar.sh despliegue-railway T<n> plan/despliegue-railway <ruta>...` por cada subtarea, de a una, con `verificar.py tarea` tras cada integración.
@@ -214,6 +215,7 @@
 
 - **Ola**: 2 (después de verificar T7 y T8)
 - **Depende de**: T7, T8
+- **Puede tocar**: `.github/workflows/ci.yml`
 - **Pasos**:
   1. Revisar `bash .claude/hooks/cambios.sh . <rama_base>` de cada subtarea, no los informes.
   2. Desde la raíz, `worktree-integrar.sh` de T7 y después de T8, con `verificar.py tarea` tras cada una.
