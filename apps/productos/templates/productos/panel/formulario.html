@@ -3,5 +3,36 @@
 {% block panel_contenido %}
   <h1>{{ view.titulo }}</h1>
   {% url 'panel:productos:listado' as listado_url %}
-  {% include "panel/partials/formulario.html" with cancelar_url=listado_url %}
+  <form class="formulario" method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="errores">{{ form.non_field_errors }}</div>{% endif %}
+    {% for campo in form.visible_fields %}
+      {% if campo.name == "dosis_habitual" %}
+        <div class="campo{% if form.dosis_habitual.errors or form.unidad_dosis_habitual.errors %} campo-error{% endif %}" id="renglon-dosis">
+          <label for="{{ form.dosis_habitual.id_for_label }}">Dosis habitual</label>
+          <div class="renglon-dosis" style="display: flex; gap: 0.5rem;">
+            {{ form.dosis_habitual }}
+            <label for="{{ form.unidad_dosis_habitual.id_for_label }}" class="visually-hidden">Unidad de la dosis habitual</label>
+            {{ form.unidad_dosis_habitual }}
+          </div>
+          <small class="ayuda">Por ejemplo, 5 ml/l</small>
+          {% if form.dosis_habitual.help_text %}<small class="ayuda">{{ form.dosis_habitual.help_text }}</small>{% endif %}
+          {% for error in form.dosis_habitual.errors %}<small class="error">{{ error }}</small>{% endfor %}
+          {% for error in form.unidad_dosis_habitual.errors %}<small class="error">{{ error }}</small>{% endfor %}
+        </div>
+      {% elif campo.name != "unidad_dosis_habitual" %}
+        <div class="campo{% if campo.errors %} campo-error{% endif %}">
+          {{ campo.label_tag }}
+          {{ campo }}
+          {% if campo.help_text %}<small class="ayuda">{{ campo.help_text }}</small>{% endif %}
+          {% for error in campo.errors %}<small class="error">{{ error }}</small>{% endfor %}
+        </div>
+      {% endif %}
+    {% endfor %}
+    {% for oculto in form.hidden_fields %}{{ oculto }}{% endfor %}
+    <div class="acciones">
+      <button class="boton boton-primario" type="submit">Guardar</button>
+      <a class="boton boton-secundario" href="{{ listado_url }}">Cancelar</a>
+    </div>
+  </form>
 {% endblock %}
