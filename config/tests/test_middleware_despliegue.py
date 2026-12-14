@@ -45,9 +45,11 @@ class CacheControlApiTests(SimpleTestCase):
         sin = Client().get("/panel/ingresar/")
         with modify_settings(MIDDLEWARE={"prepend": CACHE}):
             con = Client().get("/panel/ingresar/")
-        # El nonce de la CSP cambia en cada respuesta: no se compara.
+        # El nonce de la CSP cambia en cada respuesta, y `Expires` y `Date` dependen
+        # del segundo en que cae cada petición: no se comparan.
         for r in (sin, con):
-            r.headers.pop("Content-Security-Policy", None)
+            for cabecera in ("Content-Security-Policy", "Expires", "Date"):
+                r.headers.pop(cabecera, None)
         self.assertEqual(dict(sin.headers), dict(con.headers))
 
 
@@ -85,3 +87,17 @@ class TopeCuerpoTests(SimpleTestCase):
             HTTP_TRANSFER_ENCODING="chunked",
         )
         self.assertEqual(respuesta.status_code, 411)
+
+    def test_api_responde_413_con_formato_de_error(self):
+        respuesta = Client().post(
+            "/api/v1/revisiones/",
+            "x",
+            content_type="text/plain",
+            CONTENT_LENGTH=str(110 * 1024 * 1024),
+        )
+        self.assertEqual(respuesta.status_code, 413)
+        self.assertEqual(
+            respuesta.data,
+            {"detalle": "El pedido supera el tamaño permitido.", "campos": {}},
+        )
+        self.assertEqual(respuesta["Content-Type"], "application/json")
