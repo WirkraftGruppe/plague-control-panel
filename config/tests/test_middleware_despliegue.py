@@ -85,3 +85,17 @@ class TopeCuerpoTests(SimpleTestCase):
             HTTP_TRANSFER_ENCODING="chunked",
         )
         self.assertEqual(respuesta.status_code, 411)
+
+    def test_api_responde_413_con_formato_de_error(self):
+        respuesta = Client().post(
+            "/api/v1/revisiones/",
+            "x",
+            content_type="text/plain",
+            CONTENT_LENGTH=str(110 * 1024 * 1024),
+        )
+        self.assertEqual(respuesta.status_code, 413)
+        self.assertEqual(
+            respuesta.data,
+            {"detalle": "El pedido supera el tamaño permitido.", "campos": {}},
+        )
+        self.assertEqual(respuesta["Content-Type"], "application/json")

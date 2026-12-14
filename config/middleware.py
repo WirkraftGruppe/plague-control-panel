@@ -11,6 +11,22 @@ TOPE_LOGIN = 64 * 1024
 TOPE_GENERAL = TAMANO_MAXIMO + 1024 * 1024
 
 
+def _rechazo(request, estado, texto):
+    """Respuesta de rechazo: `{"detalle", "campos"}` en la API, texto plano fuera."""
+    if not request.path.startswith(PREFIJO_API):
+        return HttpResponse(
+            texto, status=estado, content_type="text/plain; charset=utf-8"
+        )
+    from rest_framework.renderers import JSONRenderer
+    from rest_framework.response import Response
+
+    respuesta = Response({"detalle": texto, "campos": {}}, status=estado)
+    respuesta.accepted_renderer = JSONRenderer()
+    respuesta.accepted_media_type = "application/json"
+    respuesta.renderer_context = {}
+    return respuesta.render()
+
+
 class CacheControlApiMiddleware:
     """Toda respuesta de `/api/v1/` sale con `no-store` (también 304 y 4xx)."""
 
@@ -34,21 +50,22 @@ class TopeCuerpoMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
 
+    @staticmethod
+    def _texto_413(request):
+        if request.path.startswith(PREFIJO_API):
+            # Import diferido: la vista de la API no puede cargarse con los settings.
+            from apps.visitas.api_views import PedidoDemasiadoGrande
+
+            return str(PedidoDemasiadoGrande.default_detail)
+        return "El cuerpo de la petición es demasiado grande."
+
     def __call__(self, request):
         if request.method == "POST":
             largo = request.META.get("CONTENT_LENGTH", "")
             if largo.isascii() and largo.isdigit():
                 tope = TOPE_LOGIN if request.path in RUTAS_LOGIN else TOPE_GENERAL
                 if int(largo) > tope:
-                    return HttpResponse(
-                        "El cuerpo de la petición es demasiado grande.",
-                        status=413,
-                        content_type="text/plain; charset=utf-8",
-                    )
+                    return _rechazo(request, 413, self._texto_413(request))
             elif request.META.get("HTTP_TRANSFER_ENCODING"):
-                return HttpResponse(
-                    "Se requiere Content-Length.",
-                    status=411,
-                    content_type="text/plain; charset=utf-8",
-                )
+                return _rechazo(request, 411, "Se requiere Content-Length.")
         return self.get_response(request)
