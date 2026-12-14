@@ -45,9 +45,11 @@ class CacheControlApiTests(SimpleTestCase):
         sin = Client().get("/panel/ingresar/")
         with modify_settings(MIDDLEWARE={"prepend": CACHE}):
             con = Client().get("/panel/ingresar/")
-        # El nonce de la CSP cambia en cada respuesta: no se compara.
+        # El nonce de la CSP cambia en cada respuesta, y `Expires` y `Date` dependen
+        # del segundo en que cae cada petición: no se comparan.
         for r in (sin, con):
-            r.headers.pop("Content-Security-Policy", None)
+            for cabecera in ("Content-Security-Policy", "Expires", "Date"):
+                r.headers.pop(cabecera, None)
         self.assertEqual(dict(sin.headers), dict(con.headers))
 
 
