@@ -260,3 +260,21 @@
 - duración: 1.7 s
 - Veredicto: FALLA
 
+## 2026-12-14 20:34 — tarea T6 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: eef04b4
+- Contrato: modificado y aceptado (a9d8307, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: —) `T6 [cmd] git log --oneline plan/despliegue-railway | grep -q "T1: integra despliegue-railway-T1"`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] git log --oneline plan/despliegue-railway | grep -q "T2: integra despliegue-railway-T2"`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] git log --oneline plan/despliegue-railway | grep -q "T3: integra despliegue-railway-T3"`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] git log --oneline plan/despliegue-railway | grep -q "T4: integra despliegue-railway-T4"`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] git log --oneline plan/despliegue-railway | grep -q "T5: integra despliegue-railway-T5"`
+  - PASA (exit 0, nuevo: —) `T6 [grep-1] grep -n "config.middleware.TopeCuerpoMiddleware" config/settings/base.py`
+  - PASA (exit 0, nuevo: —) `T6 [grep-1] grep -n "config.middleware.CacheControlApiMiddleware" config/settings/base.py`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 30 --subtarea T6`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 1.5 s
+- Veredicto: PASA
+
