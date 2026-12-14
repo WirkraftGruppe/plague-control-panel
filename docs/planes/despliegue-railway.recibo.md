@@ -121,3 +121,17 @@
 - duración: 58.3 s
 - Veredicto: PASA
 
+## 2026-12-14 20:11 — tarea T4 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: 65535db
+- Contrato: modificado y aceptado (c3f798c, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: sí) `T4 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos.tests.test_formulario_dosis.RenglonDosisTests.test_un_solo_renglon_dosis_habitual --keepdb`
+  - PASA (exit 0, nuevo: sí) `T4 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos.tests.test_formulario_dosis.RenglonDosisTests.test_numero_sin_unidad_muestra_error_en_el_renglon --keepdb`
+  - PASA (exit 0, nuevo: —) `T4 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos --keepdb`
+  - PASA (exit 0, nuevo: —) `T4 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 150 --subtarea T4`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 11.4 s
+- Veredicto: PASA
+
