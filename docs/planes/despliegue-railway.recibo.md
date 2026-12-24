@@ -345,3 +345,20 @@
 - duración: 125.9 s
 - Veredicto: PASA
 
+## 2026-12-24 17:52 — tarea T7 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: 0523c63
+- Contrato: modificado y aceptado (79374d8, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: sí) `T7 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_num_proxies_rechaza_faltante_no_ascii_y_fuera_de_rango --keepdb`
+  - PASA (exit 0, nuevo: sí) `T7 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_site_url_exige_origen_https_sin_ruta_ni_localhost --keepdb`
+  - PASA (exit 0, nuevo: sí) `T7 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_csrf_trusted_origins_solo_https_sin_comodines --keepdb`
+  - PASA (exit 0, nuevo: sí) `T7 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_allowed_hosts_sin_comodin --keepdb`
+  - PASA (exit 0, nuevo: sí) `T7 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_no_vacia_rechaza_vacio_y_espacios --keepdb`
+  - PASA (exit 0, nuevo: sí) `T7 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_variables_railway_detecta_cualquier_prefijo --keepdb`
+  - PASA (exit 0, nuevo: —) `T7 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 300 --subtarea T7`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 9.0 s
+- Veredicto: PASA
+
