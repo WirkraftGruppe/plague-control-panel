@@ -18,6 +18,22 @@ class ValidadoresTests(SimpleTestCase):
                 self.assertIn(nombre, str(contexto.exception))
                 self.assertIn("Ejemplo", str(contexto.exception))
 
+    def test_variables_obligatorias_de_produccion(self):
+        """La lista de obligatorias es la del plan."""
+        self.assertEqual(
+            set(entorno.VARIABLES_OBLIGATORIAS_PROD),
+            {
+                "SECRET_KEY",
+                "DATABASE_URL",
+                "ALLOWED_HOSTS",
+                "CSRF_TRUSTED_ORIGINS",
+                "SITE_URL",
+                "NUM_PROXIES",
+                "CORREO_PLATAFORMA",
+                "MEDIA_ROOT",
+            },
+        )
+
     def test_num_proxies_rechaza_faltante_no_ascii_y_fuera_de_rango(self):
         """Solo dígitos ASCII entre 1 y 5; devuelve un entero."""
         for crudo, esperado in (("1", 1), ("2", 2), ("5", 5)):
@@ -91,6 +107,18 @@ class ValidadoresTests(SimpleTestCase):
             "https://[::1]",
             "https://[0:0:0:0:0:0:0:1]:8000",
             "https://[::1",
+        )
+
+    def test_site_url_rechaza_formas_abreviadas_de_ip_local(self):
+        """Formas que el navegador resuelve a la propia máquina."""
+        self._rechaza(
+            entorno.validar_site_url,
+            "SITE_URL",
+            "https://0.0.0.0",
+            "https://127.1",
+            "https://2130706433",
+            "https://0x7f000001",
+            "https://[::ffff:127.0.0.1]",
         )
 
     def test_csrf_trusted_origins_solo_https_sin_comodines(self):
