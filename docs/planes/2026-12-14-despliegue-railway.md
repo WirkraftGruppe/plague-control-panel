@@ -352,6 +352,8 @@ Hallazgos: pendiente
 - 2026-12-14 — T2: en `/api/v1/` el 413 y el 411 de `TopeCuerpoMiddleware` salen como `Response` de DRF con `{"detalle", "campos"}` — `docs/contrato-api.md` y el test existente de `CrearRevisionTests` exigen ese formato — (agente) — reemplaza a: (nada)
 - 2026-12-14 — el ajuste de `config/tests/test_settings.py` por el orden de middlewares se adelanta como commit `T10:` justo después de T6 — sin él CI no puede quedar en verde en T9 y T8 no puede tocar `config/` — (agente) — reemplaza a: (nada)
 - 2026-12-14 — en T10 `CACHES` de producción fija `MAX_ENTRIES` alto para `DatabaseCache` — con el valor por defecto (300) cada intento fallido reserva hasta decenas de claves y el cull podría desalojar reservas de los baldes — (agente) — reemplaza a: (nada)
+- 2026-12-24 — T8: archivos que fallan solo en Postgres en el run 51661143210 (14 fallas de 1249 tests): `apps/panel/tests/test_cargar_demo.py`, `apps/visitas/tests/test_comandos.py` y `apps/visitas/tests/test_api.py` — la lista exacta que pide el contrato antes de delegar — (agente) — reemplaza a: (nada)
+- 2026-12-24 — T8: los tests de los comandos demo sustituyen `apps.panel.demo._es_sqlite` en lugar de saltearse en Postgres — la guarda ya tiene su test propio y así CI sigue corriendo esos tests — (agente) — reemplaza a: (nada)
 
 ## Pendientes que deja este plan
 
