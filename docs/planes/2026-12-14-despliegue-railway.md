@@ -24,7 +24,7 @@
 | Ola | Subtareas | Apps (migraciones) |
 |---|---|---|
 | 1 | T1, T2, T3, T4, T5, T6 (integración) | ninguna |
-| 2 | T7, T8, T9 (integración), T10 (settings, principal) | ninguna |
+| 2 | T7, T8, T13 (después de integrar T7), T9 (integración), T10 (settings, principal) | ninguna |
 | 3 | T11, T12 (integración y cierre) | ninguna |
 
 `config/settings/` es del principal: solo lo escriben T6 (middlewares) y T10 (validadores, `CACHES`, `NUM_PROXIES`, `dev.py`), que son del principal y van después de la integración de su ola. T7 entrega los validadores puros en `config/entorno.py`. T8 parte del resultado de CI contra Postgres que deja T6. T11 depende de `VARIABLES_OBLIGATORIAS_PROD` de T7 y del cableado de T10.
@@ -213,18 +213,19 @@
 
 ### T9 — Integración ola 2 y CI en verde (principal)
 
-- **Ola**: 2 (después de verificar T7 y T8)
-- **Depende de**: T7, T8
+- **Ola**: 2 (después de verificar T7, T8 y T13)
+- **Depende de**: T7, T8, T13
 - **Puede tocar**: `.github/workflows/ci.yml`
 - **Pasos**:
   1. Revisar `bash .claude/hooks/cambios.sh . <rama_base>` de cada subtarea, no los informes.
-  2. Desde la raíz, `worktree-integrar.sh` de T7 y después de T8, con `verificar.py tarea` tras cada una.
+  2. Desde la raíz, `worktree-integrar.sh` de T7, después de T8 y después de T13, con `verificar.py tarea` tras cada una.
   3. Si quedan fallas de CI propias de Linux (no de Postgres), commit `T9:` en `.github/workflows/ci.yml`.
   4. `git push` de `plan/despliegue-railway` y CI en verde.
 - **Presupuesto**: `bash .claude/hooks/presupuesto.sh . '<commit_base>' 40 --subtarea T9`
 - **Criterios**:
   - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T7: integra despliegue-railway-T7"`
   - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T8: integra despliegue-railway-T8"`
+  - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T13: integra despliegue-railway-T13"`
   - `[cmd]` `gh pr checks plan/despliegue-railway`
   - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 40 --subtarea T9`
 
@@ -295,6 +296,21 @@
   - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T11: integra despliegue-railway-T11"`
   - `[cmd]` `gh pr checks plan/despliegue-railway`
   - `[cmd]` `py -3 .claude/hooks/pendientes.py --etiqueta despliegue --json | py -3 -c "import json,sys; d=json.load(sys.stdin); n=sum(1 for p in d['abiertos'] if p['severidad'] in ('bloqueante','importante')); print(n); sys.exit(1 if n else 0)"`
+
+### T13 — Casos límite de los validadores del entorno
+
+- **Ola**: 2 (después de integrar T7)
+- **Depende de**: T7
+- **Puede tocar**: `config/entorno.py`, `config/tests/test_entorno.py`
+- **No puede tocar**: `docs/planes/`, `docs/`, `config/settings/`, `config/tests/test_settings.py`, `config/tests/test_empresa.py`, `config/middleware.py`, `config/registro.py`, `apps/`, `railway.json`, `.env.example`
+- **Skill a leer antes**: `.claude/skills/convenciones-proyecto/SKILL.md` § Variables de entorno
+- **Worktree**: sí
+- **Presupuesto**: 100 líneas agregadas
+- **Qué hacer**: lo que no entró en el presupuesto de T7. `validar_site_url` rechaza también `0.0.0.0`, las formas abreviadas de IPv4 (`127.1`, `2130706433`, `0x7f000001`) y la IPv4 local mapeada en IPv6; un test fija la lista de `VARIABLES_OBLIGATORIAS_PROD`.
+- **Criterios**:
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_site_url_rechaza_formas_abreviadas_de_ip_local --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_variables_obligatorias_de_produccion --keepdb`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 100 --subtarea T13`
 
 ## Registro de verificación
 
