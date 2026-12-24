@@ -233,7 +233,7 @@
 
 - **Ola**: 2 (después de T9)
 - **Depende de**: T9
-- **Puede tocar**: `config/settings/base.py`, `config/settings/dev.py`, `config/settings/prod.py`, `config/tests/test_entorno_prod.py`, `config/tests/test_settings.py`, `config/tests/test_empresa.py`
+- **Puede tocar**: `config/settings/base.py`, `config/settings/dev.py`, `config/settings/prod.py`, `config/tests/test_entorno_prod.py`, `config/tests/test_settings.py`, `config/tests/test_empresa.py`, `config/tests/test_ajustes_ingreso.py` (solo `test_drf_usa_el_mismo_num_proxies`: exige la clave que esta subtarea saca de `REST_FRAMEWORK`)
 - **No puede tocar**: `docs/planes/`, `docs/`, `apps/`, `config/entorno.py`, `config/middleware.py`, `config/registro.py`
 - **Worktree**: no (el principal en `plan/despliegue-railway`; dueño de `config/settings/`)
 - **Presupuesto**: 350 líneas agregadas
