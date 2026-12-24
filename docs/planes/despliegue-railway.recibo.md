@@ -278,3 +278,70 @@
 - duración: 1.5 s
 - Veredicto: PASA
 
+## 2026-12-24 17:24 — tarea T1,T2,T3,T4,T5,T6 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: 84f2066
+- Contrato: modificado y aceptado (a9d8307, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.ThrottleTokenGrupoTests.test_ipv6_mismo_64_comparten_balde --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.ThrottleTokenGrupoTests.test_ipv4_mapeadas_distintas_no_comparten_balde --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.CacheCompartidaThrottleTests.test_datos_sin_conexion_se_cuenta_entre_conexiones --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.CacheCompartidaThrottleTests.test_token_se_cuenta_entre_conexiones --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.CacheCompartidaIngresoTests.test_fallos_contados_en_una_conexion_se_ven_en_otra --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ClavesTests.test_claves_usan_salted_hmac --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_rafaga_concurrente_no_supera_el_cupo --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_segunda_ventana_tampoco_supera_el_cupo --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_rafaga_no_evalua_mas_contrasenas_que_el_cupo --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.api.tests.test_limites_despliegue.ReservaTokenTests.test_rafaga_de_token_no_evalua_mas_contrasenas_que_el_cupo --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.ReservaAtomicaTests.test_ingreso_correcto_suelta_el_lugar --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_falla_con_demo_admin_en_produccion --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_pasa_sin_usuarios_demo --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_sin_tabla_de_usuarios_no_falla --keepdb`
+  - PASA (exit 0, nuevo: sí) `T1 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_checks_demo.UsuariosDemoCheckTests.test_check_lleva_etiqueta_database --keepdb`
+  - PASA (exit 1, nuevo: —) `T1 [grep-0] grep -n "hashlib" apps/accounts/limites.py`
+  - PASA (exit 0, nuevo: —) `T1 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts apps.api --keepdb`
+  - PASA (exit 0, nuevo: —) `T1 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 650 --subtarea T1`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_respuesta_200_lleva_no_store --keepdb`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_respuesta_304_lleva_no_store --keepdb`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_respuesta_4xx_lleva_no_store --keepdb`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_pagina_del_panel_no_cambia_cabeceras --keepdb`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.TopeCuerpoTests.test_login_con_archivo_de_5mb_da_4xx_sin_escribir_a_disco --keepdb`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.TopeCuerpoTests.test_admin_login_con_archivo_grande_da_4xx --keepdb`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.TopeCuerpoTests.test_post_bajo_el_tope_pasa --keepdb`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.TopeCuerpoTests.test_post_sin_content_length_con_transfer_encoding_da_411 --keepdb`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_private_no_store_existente_no_se_toca --keepdb`
+  - PASA (exit 0, nuevo: —) `T2 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_registro.FiltroAuditoriaTests.test_claves_por_subcadena_y_sin_mayusculas --keepdb`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_registro_despliegue.FiltroDespliegueTests.test_oculta_coordenadas_cookie_sesion_y_telefono --keepdb`
+  - PASA (exit 0, nuevo: sí) `T2 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_registro_despliegue.FiltroDespliegueTests.test_no_oculta_claves_inocuas --keepdb`
+  - PASA (exit 0, nuevo: —) `T2 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config --keepdb`
+  - PASA (exit 0, nuevo: —) `T2 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 350 --subtarea T2`
+  - PASA (exit 0, nuevo: sí) `T3 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_filtro_solo_muestra_atrasados_con_etiqueta --keepdb`
+  - PASA (exit 0, nuevo: sí) `T3 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_abiertos_y_cerrados_nunca_aparecen --keepdb`
+  - PASA (exit 0, nuevo: sí) `T3 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_combinado_con_empleado --keepdb`
+  - PASA (exit 0, nuevo: sí) `T3 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_aislamiento_entre_empresas --keepdb`
+  - PASA (exit 0, nuevo: sí) `T3 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas.tests.test_filtro_atrasado.FiltroAtrasadoTests.test_pendiente_incluye_atrasados --keepdb`
+  - PASA (exit 1, nuevo: —) `T3 [grep-0] grep -n "programada_para__lt=hoy" apps/sitios/panel_views.py apps/visitas/panel_views.py`
+  - PASA (exit 0, nuevo: —) `T3 [grep-1] grep -n "def condicion_atrasado" apps/visitas/consultas_turnos.py`
+  - PASA (exit 0, nuevo: —) `T3 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.visitas apps.sitios --keepdb`
+  - PASA (exit 0, nuevo: —) `T3 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 300 --subtarea T3`
+  - PASA (exit 0, nuevo: sí) `T4 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos.tests.test_formulario_dosis.RenglonDosisTests.test_un_solo_renglon_dosis_habitual --keepdb`
+  - PASA (exit 0, nuevo: sí) `T4 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos.tests.test_formulario_dosis.RenglonDosisTests.test_numero_sin_unidad_muestra_error_en_el_renglon --keepdb`
+  - PASA (exit 0, nuevo: —) `T4 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos --keepdb`
+  - PASA (exit 0, nuevo: —) `T4 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 150 --subtarea T4`
+  - PASA (exit 0, nuevo: —) `T5 [existe] .github/workflows/ci.yml`
+  - PASA (exit 0, nuevo: —) `T5 [grep-1] grep -n "image: postgres:16" .github/workflows/ci.yml`
+  - PASA (exit 1, nuevo: —) `T5 [grep-0] grep -n "secrets\." .github/workflows/ci.yml`
+  - PASA (exit 0, nuevo: —) `T5 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 80 --subtarea T5`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] git log --oneline plan/despliegue-railway | grep -q "T1: integra despliegue-railway-T1"`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] git log --oneline plan/despliegue-railway | grep -q "T2: integra despliegue-railway-T2"`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] git log --oneline plan/despliegue-railway | grep -q "T3: integra despliegue-railway-T3"`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] git log --oneline plan/despliegue-railway | grep -q "T4: integra despliegue-railway-T4"`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] git log --oneline plan/despliegue-railway | grep -q "T5: integra despliegue-railway-T5"`
+  - PASA (exit 0, nuevo: —) `T6 [grep-1] grep -n "config.middleware.TopeCuerpoMiddleware" config/settings/base.py`
+  - PASA (exit 0, nuevo: —) `T6 [grep-1] grep -n "config.middleware.CacheControlApiMiddleware" config/settings/base.py`
+  - PASA (exit 0, nuevo: —) `T6 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 30 --subtarea T6`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 125.9 s
+- Veredicto: PASA
+

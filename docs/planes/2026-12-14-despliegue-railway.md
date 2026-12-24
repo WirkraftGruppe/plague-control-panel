@@ -302,12 +302,12 @@ commit_base: 868d148
 
 | Tarea | Estado | Commit | Recibo |
 |---|---|---|---|
-| T1 | pendiente | | |
-| T2 | pendiente | | |
-| T3 | pendiente | | |
-| T4 | pendiente | | |
-| T5 | pendiente | | |
-| T6 | pendiente | | |
+| T1 | PASA | a2d8548 | 84f2066 |
+| T2 | PASA | 0bf78ef | 84f2066 |
+| T3 | PASA | 20bde00 | 84f2066 |
+| T4 | PASA | a351baa | 84f2066 |
+| T5 | PASA | 2a39049 | 84f2066 |
+| T6 | PASA | d4a1cee | 84f2066 |
 | T7 | pendiente | | |
 | T8 | pendiente | | |
 | T9 | pendiente | | |
