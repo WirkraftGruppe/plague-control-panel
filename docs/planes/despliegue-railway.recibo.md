@@ -379,3 +379,15 @@
 - duración: 119.9 s
 - Veredicto: FALLA
 
+## 2026-12-25 13:00 — tarea T8 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: 7e9ea90
+- Contrato: modificado y aceptado (5970899, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: —) `T8 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test --keepdb`
+  - PASA (exit 0, nuevo: —) `T8 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 300 --subtarea T8`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 123.9 s
+- Veredicto: PASA
+
