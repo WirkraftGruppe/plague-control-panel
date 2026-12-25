@@ -84,7 +84,7 @@ En aplicaciones posteriores, mirá siempre el plan antes: si propone cambiar una
 
 ## 5. Dominio definitivo
 Hacelo **antes de imprimir los QR**: los ya impresos siguen apuntando al dominio viejo.
-1. Agregá tu dominio en `Settings` -> `Networking` del servicio `web` y configurá el DNS como indique Railway.
+1. Agregá tu dominio propio al servicio `web` y configurá el DNS. Los pasos no están comprobados en esta guía: seguí la documentación de Railway (se espera que sea en `Settings` -> `Networking`).
 2. En `.railway/railway.ts`, cambiá `ALLOWED_HOSTS` por el dominio (`app.example.com`) y `CSRF_TRUSTED_ORIGINS` y `SITE_URL` por el origen literal (`https://app.example.com`). `cerrar-visitas` los toma por referencia.
 3. `railway config plan`, revisá y `railway config apply`.
 
