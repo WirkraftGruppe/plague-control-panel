@@ -201,7 +201,7 @@
 
 - **Ola**: 2
 - **Depende de**: T6
-- **Puede tocar**: los archivos de test bajo `apps/*/tests/` que fallen solo en Postgres en el run de CI de T6 (`gh run view --log-failed`); la lista exacta se anota en `### Decisiones del plan` antes de delegar. Código que no es de test: solo con contrato modificado.
+- **Puede tocar**: `apps/panel/tests/test_cargar_demo.py`, `apps/visitas/tests/test_comandos.py`, `apps/visitas/tests/test_api.py` (los que fallan solo en Postgres en el run de CI de T6, 51661143210). Código que no es de test: solo con contrato modificado.
 - **No puede tocar**: `docs/planes/`, `docs/`, `config/`, `apps/api/`, `.github/`, `requirements.txt`, migraciones
 - **Skill a leer antes**: `.agents/skills/django-conventions/SKILL.md` § Task 8: Testing Django Applications
 - **Worktree**: sí
