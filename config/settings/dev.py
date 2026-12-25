@@ -6,14 +6,17 @@ import sys
 
 from django.core.exceptions import ImproperlyConfigured
 
+from config.entorno import variables_railway
+
 from .base import *  # noqa: F403
 from .base import BASE_DIR, env
 
 # Un hosting nunca debe arrancar con DEBUG: expondría tracebacks y settings.
-if os.environ.get("RAILWAY_ENVIRONMENT"):
+_de_railway = variables_railway(os.environ)
+if _de_railway:
     raise ImproperlyConfigured(
-        "RAILWAY_ENVIRONMENT está definida con DJANGO_ENV=development: en el "
-        "hosting hay que usar DJANGO_ENV=production."
+        f"Hay variables de Railway ({', '.join(_de_railway)}) con "
+        "DJANGO_ENV=development: en el hosting hay que usar DJANGO_ENV=production."
     )
 
 DEBUG = True

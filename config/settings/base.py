@@ -26,6 +26,7 @@ def leer_num_proxies():
 
 
 # Proxies inversos de confianza delante de Django; define la IP real del cliente.
+# Única fuente: los límites por IP pasan por `ip_del_cliente`, no por DRF.
 NUM_PROXIES = leer_num_proxies()
 
 # Cupos del login del panel y del admin: solo cuentan los intentos fallidos.
@@ -247,7 +248,6 @@ REST_FRAMEWORK = {
         # Altas de campo (sitio, punto, ubicación): no agotan crear_visita.
         "alta_campo": "300/hour",
     },
-    "NUM_PROXIES": NUM_PROXIES,
 }
 
 # `SpectacularSwaggerSplitView` con `?script` incrusta el token CSRF en JS; no es
