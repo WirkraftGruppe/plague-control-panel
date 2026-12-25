@@ -1,5 +1,9 @@
 """Pruebas del renglón "Dosis habitual" del formulario de producto."""
 
+import re
+from pathlib import Path
+
+from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 
@@ -56,3 +60,25 @@ class RenglonDosisTests(TestCase):
         html = respuesta.content.decode()
         renglon = _renglon(html)
         self.assertIn("Indicá la unidad de la dosis.", renglon)
+
+    def test_renglon_se_arma_con_la_hoja_de_estilos(self):
+        """La CSP bloquea `style=`: el renglón se acomoda desde `panel.css`."""
+        html = self.client.get(reverse("panel:productos:alta")).content.decode()
+        self.assertNotIn("style=", html)
+        self.assertIn('<div class="renglon-dosis">', html)
+        css = Path(settings.BASE_DIR, "static/css/panel.css").read_text("utf-8")
+        regla = re.search(r"(?m)^\.renglon-dosis \{([^}]*)\}", css)
+        self.assertIsNotNone(regla)
+        self.assertIn("display: flex", regla[1])
+        base = Path(settings.BASE_DIR)
+        plantillas = [
+            *base.glob("templates/**/*.html"),
+            *base.glob("apps/*/templates/**/*.html"),
+        ]
+        self.assertTrue(plantillas)
+        con_estilo = [
+            p.relative_to(base).as_posix()
+            for p in plantillas
+            if re.search(r"\sstyle\s*=", p.read_text("utf-8"))
+        ]
+        self.assertEqual(con_estilo, [])

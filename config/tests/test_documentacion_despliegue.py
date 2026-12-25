@@ -3,13 +3,18 @@
 Solo leen archivos: no tocan la base ni ejecutan la CLI de Railway.
 """
 
+import io
 import re
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.management import get_commands
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, override_settings
 
+from apps.accounts import limites
 from config.entorno import VARIABLES_OBLIGATORIAS_PROD
 
 # Lecturas del entorno en los settings, con el nombre escrito como literal.
@@ -85,3 +90,27 @@ class DocumentacionDespliegueTests(SimpleTestCase):
         media = re.search(r'MEDIA_ROOT:\s*"([^"]+)"', web)[1]
         self.assertTrue(media.startswith(montaje.rstrip("/") + "/"))
         self.assertFalse(Path(settings.BASE_DIR, "railway.json").exists())
+
+    @override_settings(
+        CACHES={
+            "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+        },
+        NUM_PROXIES=0,
+    )
+    def test_guia_comprueba_num_proxies_con_la_clave_real(self):
+        """El comando del paso 6 lee la clave que escribe `limites.reservar`."""
+        codigo = re.search(
+            r"python manage\.py shell -c '([^']+)'", _leer("docs/despliegue.md")
+        )
+        self.assertIsNotNone(codigo)
+        self.assertIn("TU_IP", codigo[1])
+        cache.clear()
+        self.addCleanup(cache.clear)
+        pedido = RequestFactory().post("/panel/ingresar/", REMOTE_ADDR="203.0.113.5")
+        # Reloj fijo: el cambio de ventana no puede caer en medio del test.
+        with mock.patch("time.time", return_value=1_700_000_000.0):
+            self.assertIsNotNone(limites.reservar(pedido, "prueba"))
+            for ip, esperado in (("203.0.113.5", "1"), ("198.51.100.9", "None")):
+                with self.subTest(ip=ip), redirect_stdout(io.StringIO()) as salida:
+                    exec(codigo[1].replace("TU_IP", ip), {})  # noqa: S102
+                self.assertEqual(salida.getvalue().strip(), esperado)

@@ -41,8 +41,13 @@ class CacheControlApiTests(SimpleTestCase):
         respuesta = _pasar("/api/v1/x/", original)
         self.assertEqual(respuesta["Cache-Control"], "private, no-store")
 
+    def test_fuera_de_la_api_no_agrega_cache_control(self):
+        respuesta = _pasar("/panel/x/", HttpResponse("ok"))
+        self.assertNotIn("Cache-Control", respuesta.headers)
+
     def test_pagina_del_panel_no_cambia_cabeceras(self):
-        sin = Client().get("/panel/ingresar/")
+        with modify_settings(MIDDLEWARE={"remove": CACHE}):
+            sin = Client().get("/panel/ingresar/")
         with modify_settings(MIDDLEWARE={"prepend": CACHE}):
             con = Client().get("/panel/ingresar/")
         # El nonce de la CSP cambia en cada respuesta, y `Expires` y `Date` dependen

@@ -44,3 +44,18 @@ class FiltroDespliegueTests(SimpleTestCase):
         salida = _filtrar({k: "visible" for k in claves})
         for clave in claves:
             self.assertEqual(salida[clave], "visible", clave)
+
+    def test_oculta_claves_compuestas_que_ya_ocultaba(self):
+        claves = [
+            "access_key",
+            "clientSecret",
+            "apiToken",
+            "clienteCuit",
+            "numerocuit",
+            "access_jwt",
+            "refresh_jwt",
+            "secretaria_token",
+        ]
+        salida = _filtrar({k: "dato" for k in claves})
+        for clave in claves:
+            self.assertEqual(salida[clave], "[oculto]", clave)
