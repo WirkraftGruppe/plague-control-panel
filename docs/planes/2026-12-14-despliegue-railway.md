@@ -25,7 +25,7 @@
 |---|---|---|
 | 1 | T1, T2, T3, T4, T5, T6 (integración) | ninguna |
 | 2 | T7, T8, T13 (después de integrar T7), T9 (integración), T10 (settings, principal) | ninguna |
-| 3 | T11, T12 (integración y cierre) | ninguna |
+| 3 | T11, T14 (correcciones del cierre), T12 (integración y cierre) | ninguna |
 
 `config/settings/` es del principal: solo lo escriben T6 (middlewares) y T10 (validadores, `CACHES`, `NUM_PROXIES`, `dev.py`), que son del principal y van después de la integración de su ola. T7 entrega los validadores puros en `config/entorno.py`. T8 parte del resultado de CI contra Postgres que deja T6. T11 depende de `VARIABLES_OBLIGATORIAS_PROD` de T7 y del cableado de T10.
 
@@ -287,16 +287,17 @@
 
 ### T12 — Integración ola 3 y cierre (principal)
 
-- **Ola**: 3 (después de verificar T11)
-- **Depende de**: T11
+- **Ola**: 3 (después de verificar T11 y T14)
+- **Depende de**: T11, T14
 - **Pasos**:
-  1. Revisar `bash .claude/hooks/cambios.sh . <rama_base>` de T11 e integrarla desde la raíz.
+  1. Revisar `bash .claude/hooks/cambios.sh . <rama_base>` de T11 y de T14 e integrarlas desde la raíz.
   2. En `## Pendientes que deja este plan`: `cierra:` de los 11 importantes y de los menores resueltos; `etiqueta: … → despues` con motivo para los demás; las decisiones `(usuario)` de este plan.
   3. Push, CI en verde y el PR pasa a listo (`gh pr ready`).
   4. `verificar.py todo`, `revisor` en modo cierre, `auditor-seguridad`, `medir_metodo.py --registrar` y `cierre: despliegue-railway`.
 - **Presupuesto**: no aplica (solo merges y commits `registro:`)
 - **Criterios**:
   - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T11: integra despliegue-railway-T11"`
+  - `[cmd]` `git log --oneline plan/despliegue-railway | grep -q "T14: integra despliegue-railway-T14"`
   - `[cmd]` `gh pr checks plan/despliegue-railway`
   - `[cmd]` `py -3 .claude/hooks/pendientes.py --etiqueta despliegue --json | py -3 -c "import json,sys; d=json.load(sys.stdin); n=sum(1 for p in d['abiertos'] if p['severidad'] in ('bloqueante','importante')); print(n); sys.exit(1 if n else 0)"`
 
@@ -314,6 +315,30 @@
   - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_site_url_rechaza_formas_abreviadas_de_ip_local --keepdb`
   - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_variables_obligatorias_de_produccion --keepdb`
   - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 100 --subtarea T13`
+
+### T14 — Correcciones del cierre
+
+- **Ola**: 3 (después de integrar T11)
+- **Depende de**: T11
+- **Puede tocar**: `apps/accounts/limites.py`, `apps/accounts/tests/test_limites_despliegue.py`, `apps/productos/templates/productos/panel/formulario.html`, `static/css/panel.css`, `apps/productos/tests/test_formulario_dosis.py`, `config/registro.py`, `config/tests/test_registro_despliegue.py`, `config/tests/test_middleware_despliegue.py`, `docs/despliegue.md`, `config/tests/test_documentacion_despliegue.py`
+- **No puede tocar**: `docs/planes/`, `config/settings/`, `config/middleware.py`, `config/entorno.py`, `apps/api/`, `apps/visitas/`, `apps/sitios/`, `.github/`, `.railway/`, migraciones
+- **Skill a leer antes**: `.agents/skills/django-conventions/SKILL.md` § Task 8: Testing Django Applications
+- **Worktree**: sí
+- **Presupuesto**: 250 líneas agregadas
+- **Qué hacer**: la única ronda de correcciones de la revisión y la auditoría de cierre.
+  - Renglón "Dosis habitual": la CSP bloquea el atributo `style`; la regla `.renglon-dosis` pasa a `static/css/panel.css` y ningún template lleva `style=`.
+  - `test_pagina_del_panel_no_cambia_cabeceras` comparaba la misma configuración: prueba una respuesta sin `Cache-Control` fuera de `/api/v1/` y falla si se quita el filtro de ruta.
+  - Balde lleno: se leen los lugares con una sola consulta (`cache.get_many`) antes de intentar `cache.add`; la reserva sigue siendo atómica porque decide `add`.
+  - Guía, paso de `NUM_PROXIES`: comprobación directa de la IP que cuenta la aplicación, con aviso de que la ventana de 15 minutos es fija; las dos pruebas actuales quedan como confirmación.
+  - `FiltroDatosPersonales`: vuelve a ocultar las claves que ocultaba antes de T2 (`access_key`, `clientSecret`, `apiToken`, `clienteCuit`, `access_jwt`) sin volver a ocultar `access_count` ni `secretaria`.
+- **Criterios**:
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.BaldeLlenoTests.test_balde_lleno_no_intenta_reservar --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos.tests.test_formulario_dosis.RenglonDosisTests.test_renglon_se_arma_con_la_hoja_de_estilos --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_registro_despliegue.FiltroDespliegueTests.test_oculta_claves_compuestas_que_ya_ocultaba --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_fuera_de_la_api_no_agrega_cache_control --keepdb`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_guia_comprueba_num_proxies_con_la_clave_real --keepdb`
+  - `[cmd]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts apps.api apps.productos config --keepdb`
+  - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 250 --subtarea T14`
 
 ## Registro de verificación
 
