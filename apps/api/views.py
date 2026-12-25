@@ -1,9 +1,5 @@
 """Vistas transversales de la API: raíz y tokens JWT."""
 
-import math
-import time
-
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.http import JsonResponse
 from django.views.defaults import page_not_found
@@ -24,11 +20,11 @@ from rest_framework_simplejwt.utils import get_md5_hash_password
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.accounts.limites import (
-    _baldes,
-    _fallos_vigentes,
-    baldes_llenos,
-    limpiar_usuario_ip,
-    registrar_fallo,
+    grupo_de_ip,
+    registrar_ingreso_correcto,
+    reservar,
+    segundos_para_liberar,
+    soltar_lugares,
 )
 from apps.accounts.red import ip_del_cliente
 from apps.empresas.consultas import empresa_de
@@ -37,10 +33,13 @@ from .serializers import TokenNormalizadoSerializer
 
 
 class IpDelClienteMixin:
-    """Identifica al cliente con `ip_del_cliente` y no con `X-Forwarded-For` crudo."""
+    """Identifica al cliente con `ip_del_cliente` y no con `X-Forwarded-For` crudo.
+
+    Agrupa la IP con `grupo_de_ip`: IPv6 por /64 y `::ffff:a.b.c.d` como IPv4.
+    """
 
     def get_ident(self, request):
-        return ip_del_cliente(request)
+        return grupo_de_ip(ip_del_cliente(request))
 
 
 class ThrottleToken(IpDelClienteMixin, AnonRateThrottle):
@@ -85,17 +84,6 @@ class RenovacionSerializer(TokenRefreshSerializer):
         if usuario.empresa is not None and not usuario.empresa.activo:
             raise AuthenticationFailed("La empresa está inactiva.", "empresa_inactiva")
         return super().validate(attrs)
-
-
-def segundos_de_espera(request, usuario):
-    """Segundos hasta que el balde de usuario lleno libere un lugar (`Retry-After`)."""
-    ahora = time.time()
-    esperas = []
-    for clave, maximo, ventana in _baldes(request, usuario)[1:]:
-        fallos = sorted(_fallos_vigentes(clave, ventana, ahora))
-        if len(fallos) >= maximo:
-            esperas.append(fallos[len(fallos) - maximo] + ventana - ahora)
-    return max(1, math.ceil(max(esperas, default=settings.VENTANA_MINUTOS * 60)))
 
 
 def no_encontrado(request, exception):
@@ -182,14 +170,19 @@ class ObtenerToken(TokenObtainPairView):
             request.data.get("username", "") if hasattr(request.data, "get") else ""
         )
         usuario = "" if usuario is None else str(usuario)
-        if baldes_llenos(request, usuario, solo_usuario=True):
-            raise Throttled(wait=segundos_de_espera(request, usuario))
+        reservas = reservar(request, usuario, solo_usuario=True)
+        if reservas is None:
+            raise Throttled(
+                wait=segundos_para_liberar(request, usuario, solo_usuario=True)
+            )
         try:
             respuesta = super().post(request, *args, **kwargs)
         except AuthenticationFailed:
-            registrar_fallo(request, usuario, solo_usuario=True)
+            raise  # el lugar reservado queda contado como fallo
+        except BaseException:
+            soltar_lugares(reservas)  # un pedido mal formado no es un fallo
             raise
-        limpiar_usuario_ip(request, usuario)
+        registrar_ingreso_correcto(request, usuario, reservas)
         return respuesta
 
 

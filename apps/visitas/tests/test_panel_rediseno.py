@@ -205,7 +205,7 @@ class TurnosAgrupadosTests(TestCase):
         atrasado = self._turno(-3)
         grupos, respuesta = self._grupos()
         self.assertEqual(grupos["Hoy"], [atrasado.pk, hoy.pk])
-        self.assertContains(respuesta, "Atrasado", count=1)
+        self.assertContains(respuesta, ">Atrasado</span>", count=1)
 
     def test_realizados_incluye_cancelados_y_pagina(self):
         ahora = timezone.now()
@@ -223,7 +223,7 @@ class TurnosAgrupadosTests(TestCase):
         self.assertEqual(respuesta.context["realizados"][0].pk, cancelado.pk)
         self.assertEqual(respuesta.context["page_obj"].paginator.num_pages, 2)
         self.assertEqual(respuesta.context["grupos"], [])
-        self.assertNotContains(respuesta, "Atrasado")
+        self.assertNotContains(respuesta, ">Atrasado</span>")
         segunda = self.client.get(reverse("panel:visitas:listado"), {"page": 2})
         self.assertEqual(len(segunda.context["realizados"]), 1)
 

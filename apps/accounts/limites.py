@@ -1,16 +1,27 @@
-"""Límites de fallos de ingreso: tres baldes de ventana deslizante en la caché.
+"""Límites de fallos de ingreso: tres baldes de ventana fija en la caché.
 
 - por IP: `INTENTOS_FALLIDOS_POR_IP` fallos en `VENTANA_MINUTOS`;
 - por (usuario, IP): `FALLOS_POR_USUARIO_E_IP` fallos en `VENTANA_MINUTOS`;
 - por usuario, desde cualquier IP: `FALLOS_POR_USUARIO` fallos en
   `VENTANA_USUARIO_MINUTOS`.
 
-Solo cuentan los fallos. Si algún balde está lleno se responde 429 sin evaluar
-la contraseña, así el bloqueo no sirve de oráculo. Los valores se leen de los
-settings en cada uso.
+Cada intento de ingreso reserva un lugar en cada balde, antes de evaluar la
+contraseña: con `cache.add` sobre claves `<balde>:<número de ventana>:<n>`, con
+n de 0 al cupo - 1. Una clave no se reutiliza dentro de su ventana, así que la
+reserva es atómica en cualquier backend (en `DatabaseCache` es un INSERT con
+clave única; `incr` no sirve, porque ahí es get + set). Antes se leen con una
+sola consulta los lugares ya ocupados, para no intentar `add` sobre ellos: la
+lectura no decide nada, la reserva la sigue decidiendo `add`. Si algún balde no tiene
+lugar se responde 429 sin evaluar la contraseña, así el bloqueo no sirve de
+oráculo y una ráfaga concurrente no evalúa más contraseñas que el cupo. Un
+ingreso correcto suelta sus lugares y vacía el balde (usuario, IP); uno fallido
+queda contado.
+
+La ventana es fija, no deslizante: el número de ventana es `int(ahora //
+ventana)`, y en el borde entre dos ventanas se admite hasta el doble del cupo.
+Los valores se leen de los settings en cada uso.
 """
 
-import hashlib
 import ipaddress
 import time
 import unicodedata
@@ -18,12 +29,14 @@ import unicodedata
 from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpResponse
+from django.utils.crypto import salted_hmac
 
 from .red import ip_del_cliente
 
 MENSAJE_BLOQUEO = (
     "Demasiados intentos fallidos. Espere unos minutos e intente de nuevo."
 )
+SAL_CLAVES = "apps.accounts.limites"
 
 
 def normalizar_usuario(texto):
@@ -36,24 +49,29 @@ def normalizar_usuario(texto):
 
 
 def _hash(texto):
-    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+    return salted_hmac(SAL_CLAVES, texto).hexdigest()
 
 
-def _grupo_de_ip(ip):
-    """Agrupa las direcciones IPv6 por /64; una IP inválida se usa tal cual."""
+def grupo_de_ip(ip):
+    """Agrupa la IP: IPv4 sola, IPv6 por /64; `::ffff:a.b.c.d` cuenta como IPv4.
+
+    Una IP inválida se usa tal cual.
+    """
     ip = (ip or "").strip()
     try:
         direccion = ipaddress.ip_address(ip)
     except ValueError:
         return ip.casefold()
+    if direccion.version == 6 and direccion.ipv4_mapped is not None:
+        direccion = direccion.ipv4_mapped
     if direccion.version == 6:
-        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+        return str(ipaddress.ip_network(f"{direccion}/64", strict=False))
     return str(direccion)
 
 
 def _baldes(request, usuario):
-    """Lista de (clave de caché, máximo de fallos, ventana en segundos)."""
-    ip = _hash(_grupo_de_ip(ip_del_cliente(request)))
+    """Lista de (clave base, máximo de fallos, ventana en segundos)."""
+    ip = _hash(grupo_de_ip(ip_del_cliente(request)))
     nombre = _hash(normalizar_usuario(usuario))
     ventana = settings.VENTANA_MINUTOS * 60
     return [
@@ -71,56 +89,81 @@ def _baldes(request, usuario):
     ]
 
 
-def _fallos_vigentes(clave, ventana, ahora):
-    return [t for t in cache.get(clave, []) if t > ahora - ventana]
+def _claves(base, maximo, ventana, ahora):
+    """Las claves de los lugares del balde en la ventana de `ahora`."""
+    numero = int(ahora // ventana)
+    return [f"{base}:{numero}:{n}" for n in range(maximo)]
 
 
-def baldes_llenos(request, usuario, solo_usuario=False):
-    """True si algún balde alcanzó su máximo; `solo_usuario` omite el balde por IP."""
+def _reservar_lugar(base, maximo, ventana, ahora):
+    """Reserva el primer lugar libre con `cache.add`; None si el balde está lleno."""
+    claves = _claves(base, maximo, ventana, ahora)
+    ocupadas = cache.get_many(claves)
+    for clave in claves:
+        if clave not in ocupadas and cache.add(clave, 1, ventana):
+            return clave
+    return None
+
+
+def reservar(request, usuario, solo_usuario=False):
+    """Reserva un lugar en cada balde; `solo_usuario` omite el balde por IP.
+
+    Devuelve la lista de claves reservadas o None si algún balde está lleno (en
+    ese caso suelta los lugares ya tomados: la petición bloqueada no cuenta).
+    """
     ahora = time.time()
-    baldes = (
-        _baldes(request, usuario)[1:] if solo_usuario else _baldes(request, usuario)
-    )
-    return any(
-        len(_fallos_vigentes(clave, ventana, ahora)) >= maximo
-        for clave, maximo, ventana in baldes
-    )
+    baldes = _baldes(request, usuario)
+    reservas = []
+    for base, maximo, ventana in baldes[1:] if solo_usuario else baldes:
+        clave = _reservar_lugar(base, maximo, ventana, ahora)
+        if clave is None:
+            soltar_lugares(reservas)
+            return None
+        reservas.append(clave)
+    return reservas
 
 
-def registrar_fallo(request, usuario, solo_usuario=False):
-    """Anota un fallo ahora en los baldes; `solo_usuario` omite el balde por IP."""
+def soltar_lugares(reservas):
+    """Devuelve los lugares reservados (un intento que no debe contar)."""
+    cache.delete_many(reservas or [])
+
+
+def registrar_ingreso_correcto(request, usuario, reservas):
+    """Suelta los lugares reservados y vacía el balde (usuario, IP)."""
+    soltar_lugares(reservas)
+    base, maximo, ventana = _baldes(request, usuario)[1]
+    cache.delete_many(_claves(base, maximo, ventana, time.time()))
+
+
+def segundos_para_liberar(request, usuario, solo_usuario=False):
+    """Segundos hasta el fin de la ventana de los baldes llenos (`Retry-After`)."""
     ahora = time.time()
-    baldes = (
-        _baldes(request, usuario)[1:] if solo_usuario else _baldes(request, usuario)
-    )
-    for clave, _maximo, ventana in baldes:
-        fallos = _fallos_vigentes(clave, ventana, ahora)
-        fallos.append(ahora)
-        cache.set(clave, fallos, ventana)
-
-
-def limpiar_usuario_ip(request, usuario):
-    """Borra solo el balde (usuario, IP) tras un ingreso exitoso."""
-    cache.delete(_baldes(request, usuario)[1][0])
+    baldes = _baldes(request, usuario)
+    esperas = []
+    for base, maximo, ventana in baldes[1:] if solo_usuario else baldes:
+        if len(cache.get_many(_claves(base, maximo, ventana, ahora))) >= maximo:
+            esperas.append((int(ahora // ventana) + 1) * ventana - ahora)
+    return max(1, int(max(esperas, default=settings.VENTANA_MINUTOS * 60)) + 1)
 
 
 class LimiteIngresoMixin:
-    """Mixin para `LoginView`: aplica los tres baldes de fallos."""
+    """Mixin para `LoginView`: reserva lugar en los tres baldes antes de autenticar."""
+
+    _reservas = None
 
     def _usuario_enviado(self):
         return normalizar_usuario(self.request.POST.get("username", ""))
 
     def post(self, request, *args, **kwargs):
-        if baldes_llenos(request, self._usuario_enviado()):
+        self._reservas = reservar(request, self._usuario_enviado())
+        if self._reservas is None:
             return HttpResponse(
                 MENSAJE_BLOQUEO, status=429, content_type="text/plain; charset=utf-8"
             )
         return super().post(request, *args, **kwargs)
 
-    def form_invalid(self, form):
-        registrar_fallo(self.request, self._usuario_enviado())
-        return super().form_invalid(form)
-
     def form_valid(self, form):
-        limpiar_usuario_ip(self.request, self._usuario_enviado())
+        registrar_ingreso_correcto(
+            self.request, self._usuario_enviado(), self._reservas
+        )
         return super().form_valid(form)

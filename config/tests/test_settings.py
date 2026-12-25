@@ -15,7 +15,10 @@ _HEREDADAS = (
     "SECRET_KEY",
     "DATABASE_URL",
     "CSRF_TRUSTED_ORIGINS",
-    "RAILWAY_ENVIRONMENT",
+    "SITE_URL",
+    "NUM_PROXIES",
+    "CORREO_PLATAFORMA",
+    "MEDIA_ROOT",
     "NOMBRE_EMPRESA",
 )
 
@@ -27,7 +30,11 @@ def _correr(args, **entorno):
 
 def _correr_python(args, **entorno):
     """Ejecuta el intérprete con `args` y un entorno propio; devuelve el proceso."""
-    env = {k: v for k, v in os.environ.items() if k not in _HEREDADAS}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in _HEREDADAS and not k.startswith("RAILWAY_")
+    }
     env["PYTHONIOENCODING"] = "utf-8"
     env.update(entorno)
     return subprocess.run(
@@ -45,7 +52,11 @@ _ENTORNO_PROD = {
     "SECRET_KEY": "x" * 60,
     "DATABASE_URL": "sqlite:///prod-test.sqlite3",
     "ALLOWED_HOSTS": "macontrol.com.ar",
+    "CSRF_TRUSTED_ORIGINS": "https://macontrol.com.ar",
     "SITE_URL": "https://ejemplo.test",
+    "NUM_PROXIES": "1",
+    "CORREO_PLATAFORMA": "operaciones@ejemplo.test",
+    "MEDIA_ROOT": "/data/media",
 }
 
 _IMPRIMIR_HASHERS = (
@@ -121,11 +132,7 @@ class SettingsTests(SimpleTestCase):
                 "print(s.SECURE_HSTS_SECONDS, s.SECURE_HSTS_INCLUDE_SUBDOMAINS,"
                 " s.SECURE_HSTS_PRELOAD)",
             ],
-            DJANGO_ENV="production",
-            SECRET_KEY="x" * 60,
-            DATABASE_URL="sqlite:///prod-test.sqlite3",
-            ALLOWED_HOSTS="macontrol.com.ar",
-            SITE_URL="https://ejemplo.test",
+            **_ENTORNO_PROD,
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(r.stdout.strip().splitlines()[-1], "3600 False False")
@@ -145,11 +152,10 @@ class SettingsTests(SimpleTestCase):
                 "-c",
                 "from django.conf import settings as s; print(s.ALLOWED_HOSTS)",
             ],
-            DJANGO_ENV="production",
-            SECRET_KEY="x" * 60,
-            DATABASE_URL="sqlite:///prod-test.sqlite3",
-            ALLOWED_HOSTS=" macontrol.com.ar , ,www.macontrol.com.ar",
-            SITE_URL="https://ejemplo.test",
+            **{
+                **_ENTORNO_PROD,
+                "ALLOWED_HOSTS": " macontrol.com.ar , ,www.macontrol.com.ar",
+            },
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(
@@ -167,11 +173,11 @@ class CheckDeployTests(SimpleTestCase):
     def test_check_deploy_solo_avisa_hsts_diferido(self):
         r = _correr(
             ["check", "--deploy"],
-            DJANGO_ENV="production",
-            SECRET_KEY="clave-Larga_de-PRUEBA-0123456789-abcdefghijklmnopqrstuvwxyz-!@#$%^&*",
-            DATABASE_URL="sqlite:///prod-test.sqlite3",
-            ALLOWED_HOSTS="macontrol.com.ar",
-            SITE_URL="https://ejemplo.test",
+            **{
+                **_ENTORNO_PROD,
+                "SECRET_KEY": "clave-Larga_de-PRUEBA-0123456789-"
+                "abcdefghijklmnopqrstuvwxyz-!@#$%^&*",
+            },
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         ids = set(re.findall(r"security\.W\d+", r.stdout + r.stderr))
@@ -181,14 +187,6 @@ class CheckDeployTests(SimpleTestCase):
 class DespliegueTests(SimpleTestCase):
     """Configuración para alojar: orígenes CSRF, hosts obligatorios y WhiteNoise."""
 
-    _PROD = {
-        "DJANGO_ENV": "production",
-        "SECRET_KEY": "x" * 60,
-        "DATABASE_URL": "sqlite:///prod-test.sqlite3",
-        "ALLOWED_HOSTS": "demo.up.railway.app",
-        "SITE_URL": "https://ejemplo.test",
-    }
-
     def _leer_prod(self, expresion, **extra):
         return _correr(
             [
@@ -196,7 +194,7 @@ class DespliegueTests(SimpleTestCase):
                 "-c",
                 f"from django.conf import settings as s; print({expresion})",
             ],
-            **{**self._PROD, **extra},
+            **{**_ENTORNO_PROD, **extra},
         )
 
     def test_prod_lee_csrf_trusted_origins(self):
@@ -226,7 +224,10 @@ class DespliegueTests(SimpleTestCase):
 
     def test_prod_whitenoise_despues_de_security_y_storages(self):
         r = self._leer_prod(
-            "s.MIDDLEWARE[:2], s.STORAGES['staticfiles']['BACKEND'],"
+            # Desde SecurityMiddleware: CacheControlApiMiddleware va antes (T6).
+            "s.MIDDLEWARE[s.MIDDLEWARE.index("
+            "'django.middleware.security.SecurityMiddleware'):][:2],"
+            " s.STORAGES['staticfiles']['BACKEND'],"
             " s.STORAGES['default']['BACKEND']"
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -252,11 +253,7 @@ class ProduccionSinEmpresaTests(SimpleTestCase):
                 "from django.conf import settings as s;"
                 " print(hasattr(s, 'NOMBRE_EMPRESA'), hasattr(s, 'CORREO_CONTACTO'))",
             ],
-            DJANGO_ENV="production",
-            SECRET_KEY="x" * 60,
-            DATABASE_URL="sqlite:///prod-test.sqlite3",
-            ALLOWED_HOSTS="demo.up.railway.app",
-            SITE_URL="https://ejemplo.test",
+            **_ENTORNO_PROD,
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(r.stdout.strip().splitlines()[-1], "False False")
