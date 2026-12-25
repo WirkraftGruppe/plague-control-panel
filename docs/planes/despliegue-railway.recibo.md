@@ -446,3 +446,24 @@
 - duración: 43.9 s
 - Veredicto: PASA
 
+## 2026-12-25 13:27 — tarea T11 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: f75986b
+- Contrato: modificado y aceptado (e4ccf6e, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: sí) `T11 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_guia_nombra_las_variables_obligatorias_y_de_horas --keepdb`
+  - PASA (exit 0, nuevo: sí) `T11 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_cron_una_ejecucion_por_hora --keepdb`
+  - PASA (exit 0, nuevo: sí) `T11 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_env_example_sin_variables_que_nadie_lee --keepdb`
+  - PASA (exit 0, nuevo: sí) `T11 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_solo_el_web_migra_y_monta_el_volumen --keepdb`
+  - PASA (exit 0, nuevo: —) `T11 [no-existe] railway.json`
+  - PASA (exit 0, nuevo: —) `T11 [existe] .railway/package-lock.json`
+  - PASA (exit 0, nuevo: —) `T11 [grep-1] grep -n "\-\-workers 2 \-\-timeout 120" .railway/railway.ts`
+  - PASA (exit 0, nuevo: —) `T11 [grep-1] grep -n "cronSchedule" .railway/railway.ts`
+  - PASA (exit 0, nuevo: —) `T11 [grep-1] grep -n "createcachetable" .railway/railway.ts`
+  - PASA (exit 1, nuevo: —) `T11 [grep-0] grep -n "STORAGE_BACKEND" .env.example`
+  - PASA (exit 0, nuevo: —) `T11 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 500 --subtarea T11`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 5.4 s
+- Veredicto: PASA
+
