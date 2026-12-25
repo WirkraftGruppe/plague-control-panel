@@ -467,3 +467,20 @@
 - duración: 5.4 s
 - Veredicto: PASA
 
+## 2026-12-25 16:26 — tarea T14 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: 6103ca5
+- Contrato: modificado y aceptado (a370091, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: sí) `T14 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts.tests.test_limites_despliegue.BaldeLlenoTests.test_balde_lleno_no_intenta_reservar --keepdb`
+  - PASA (exit 0, nuevo: sí) `T14 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.productos.tests.test_formulario_dosis.RenglonDosisTests.test_renglon_se_arma_con_la_hoja_de_estilos --keepdb`
+  - PASA (exit 0, nuevo: sí) `T14 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_registro_despliegue.FiltroDespliegueTests.test_oculta_claves_compuestas_que_ya_ocultaba --keepdb`
+  - PASA (exit 0, nuevo: sí) `T14 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_middleware_despliegue.CacheControlApiTests.test_fuera_de_la_api_no_agrega_cache_control --keepdb`
+  - PASA (exit 0, nuevo: sí) `T14 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_guia_comprueba_num_proxies_con_la_clave_real --keepdb`
+  - PASA (exit 0, nuevo: —) `T14 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test apps.accounts apps.api apps.productos config --keepdb`
+  - PASA (exit 0, nuevo: —) `T14 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 250 --subtarea T14`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 36.3 s
+- Veredicto: PASA
+

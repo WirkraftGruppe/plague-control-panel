@@ -359,7 +359,7 @@ commit_base: 868d148
 | T11 | PASA | ceac329 | f75986b |
 | T12 | pendiente | | |
 | T13 | PASA | 144374b | 9c97599 |
-| T14 | pendiente | | |
+| T14 | PASA | b8122e5 | 6103ca5 |
 
 ### Revisiones
 
@@ -371,9 +371,10 @@ commit_base: 868d148
 | 2026-12-14 19:24 | plan | 0 | 0 | 3 |
 | 2026-12-25 16:19 | cierre (T1 a T10 y T13) | 2 | 0 | 6 |
 | 2026-12-25 16:19 | cierre (T11) | 0 | 1 | 6 |
+| 2026-12-25 16:27 | cierre (T14) | 0 | 0 | 0 |
 
 Auditoría: 2026-12-25 16:19 — 0 bloqueantes, 2 importantes, 3 menores, 5 observaciones
-Hallazgos: 2 bloqueantes de la revisión, 2 importantes y 1 observación (filtro de logging) de la auditoría a T14; el resto en `### Problemas`
+Hallazgos: 2 bloqueantes de la revisión, 2 importantes y 1 observación (filtro de logging) de la auditoría a T14, confirmados como resueltos por el revisor y el auditor; el resto en `### Problemas`
 
 ### Decisiones del plan
 
@@ -390,6 +391,23 @@ Hallazgos: 2 bloqueantes de la revisión, 2 importantes y 1 observación (filtro
 
 ### Problemas
 
+- P-despliegue-railway-1 [menor] `ThrottleToken` y `ThrottleRenovacion` guardan la IP en claro en la clave (`apps/api/views.py`, `get_ident`), y con `DatabaseCache` queda en la base y en sus respaldos. Devolver el HMAC de `grupo_de_ip` (auditoría de cierre, 3).
+- P-despliegue-railway-2 [menor] Un administrador puede crear un usuario `demo-*` y el siguiente `migrate` aborta con `accounts.E001`, sin desplegar para ninguna empresa. Rechazar el prefijo en `UsuarioEdicionForm.clean_username` y en `crear_usuario` (auditoría de cierre, 4).
+- P-despliegue-railway-3 [menor] `test_pedido_demasiado_grande_da_413_sin_escribir_a_disco` (`apps/visitas/tests/test_api.py`) ya no llega a la vista: `TopeCuerpoMiddleware` corta antes y la guarda de 17 MB queda sin test. Usar `MAX_BYTES_PEDIDO + 1` (revisión de cierre).
+- P-despliegue-railway-4 [menor] `docs/contrato-api.md` no dice que cualquier POST de `/api/v1/` puede dar 413 y 411. Agregar una línea en Errores y avisar a `detach-app` (revisión de cierre).
+- P-despliegue-railway-5 [menor] `test_filtro_solo_muestra_atrasados_con_etiqueta` busca "Atrasado" en toda la página, donde ya está la opción del filtro, y `_ocupados` de `test_limites_despliegue.py` cuenta siempre la ventana de `INICIO` (revisión de cierre).
+- P-despliegue-railway-6 [menor] `NUM_PROXIES` se lee en `base.py` con reglas laxas y se revalida en `prod.py`: el comentario "Única fuente" es inexacto y un valor no numérico da el mensaje de `base.py`, sin ejemplo (revisión de cierre).
+- P-despliegue-railway-7 [menor] Textos desactualizados: `README.md` y `convenciones-proyecto` § Variables de entorno (obligatorias de producción, `STORAGE_BACKEND`, `AWS_*`) y "cron diario" en la ayuda de `cerrar_visitas_abiertas` (revisión de cierre).
+- P-despliegue-railway-8 [menor] La guía y `.env.example` llaman máximo a `ATRASO_MAXIMO_HORAS`, pero una carga manual más atrasada se acepta marcando `confirmar_atraso` (`apps/visitas/services.py`) (revisión de cierre).
+- P-despliegue-railway-9 [menor] `test_solo_el_web_migra_y_monta_el_volumen` no comprueba que el pre-deploy corra `migrate`, y el test del cron acepta cualquier comando y no mira `restartPolicyType` (revisión de cierre).
+- P-despliegue-railway-10 [menor] Un JSON de más de 2,5 MB a `/api/v1/auth/token/` da 500: `RequestDataTooBig` llega sin traducir a `manejar_excepcion` (preexistente). Traducirlo a 413 (auditoría de cierre, 9).
+- P-despliegue-railway-11 [observación] `validar_allowed_hosts` acepta `.dominio`, que para Django es un comodín de subdominios (auditoría de cierre, 6).
+- P-despliegue-railway-12 [observación] `SECRET_KEY` solo se exige no vacía en producción; exigir 50 caracteres (auditoría de cierre, 7).
+- P-despliegue-railway-13 [observación] El paso 1.3 de `docs/despliegue.md` escribe la URL de la base en la línea de comandos y queda en el historial; cargarla con `read -s` (auditoría de cierre, 10).
+- P-despliegue-railway-14 [observación] `guardia_bash.py` y la lista `deny` no frenan `railway config apply`, que cambia producción; `railway config plan` puede seguir permitido. Los permisos los cambia el usuario (revisión de cierre).
+- P-despliegue-railway-15 [observación] `.railway/railway.ts` compila y arma el grafo, pero nadie lo aplicó: que Railway resuelva `preserve()`, `isSealed`, las referencias y el volumen se comprueba en el primer `railway config plan` del usuario.
+- P-despliegue-railway-16 [observación] `revisar_plan.py` acepta en `Puede tocar` un comodín en medio de la ruta (`apps/*/tests/`) que `verificar.py` no reconoce; `guardia_bash.py` lee `2>&1` tras `git push` como un remoto.
+
 ### Decisiones
 
 - 2026-12-14 — `cerrar_visitas_abiertas` corre como servicio cron de Railway una vez por hora — con uno diario el tope real llega a 60 h (P-trabajo-sin-conexion-17) — (usuario) — reemplaza a: (nada)
@@ -397,4 +415,50 @@ Hallazgos: 2 bloqueantes de la revisión, 2 importantes y 1 observación (filtro
 - 2026-12-14 — gunicorn corre con 2 workers en Railway — el hijo del rasterizado de PDF puede usar 2 GiB; más workers suben memoria y costo — (usuario) — reemplaza a: (nada)
 - 2026-12-14 — los baldes de ingreso pasan de ventana deslizante a ventana fija — la reserva atómica con `cache.add` lo exige; en el borde de ventana se admite hasta el doble del cupo — (usuario) — reemplaza a: (nada)
 
+### Etiquetas
+
+- etiqueta: P-api-movil-21 → despues — el tope de cuerpo ya acota lo escrito a disco (21 MB) y el de archivos es 12; quedan las rutas relativas de las fotos del historial
+- etiqueta: P-api-movil-4 → despues — solo importa si entran endpoints de administrador a `/api/v1/`
+- etiqueta: P-pendientes-heredados-7 → despues — HEIC, retención y supresión: decisiones aparte del despliegue
+- etiqueta: P-pendientes-heredados-11 → despues — decisión de retención; la base de producción nace vacía
+- etiqueta: P-pendientes-heredados-26 → despues — T2 y T14 cubren las claves; quedan los mensajes ya formateados
+- etiqueta: P-puntos-control-16 → despues — la base de producción nace vacía: no hay visitas previas
+- etiqueta: P-puntos-control-29 → despues — endurecer el hijo del rasterizado no bloquea el despliegue
+- etiqueta: P-puntos-control-30 → despues — el timeout de 120 s lo cumple; falta comprobar `RLIMIT_AS` en Linux
+- etiqueta: P-robustez-datos-7 → despues — la suite corre en Postgres en CI; faltan pruebas de bloqueos con concurrencia real
+- etiqueta: P-robustez-listados-7 → despues — prueba en navegador que hace el usuario
+- etiqueta: P-robustez-listados-12 → despues — defensa en profundidad
+- etiqueta: P-demo-cliente-3 → despues — datos de demo en una instancia alojada: decisión nueva del usuario
+- etiqueta: P-multiempresa-7 → despues — el check de `demo-*` ya está (T1); queda seguir los cambios de simplejwt
+
 ### Cierra
+
+- cierra: P-limites-ingreso-1 — T1: `get_ident` usa `grupo_de_ip`, con IPv6 por /64
+- cierra: P-limites-ingreso-2 — T1: `grupo_de_ip` desmapea `::ffff:a.b.c.d`
+- cierra: P-limites-ingreso-3 — T7 y T10: `NUM_PROXIES` es obligatoria en producción, de 1 a 5
+- cierra: P-limites-ingreso-5 — T1: reserva atómica con `cache.add`, antes de evaluar la contraseña
+- cierra: P-limites-ingreso-6 — T1: claves de los baldes con `salted_hmac` (los throttles de DRF, en P-despliegue-railway-1)
+- cierra: P-limites-ingreso-8 — T7: solo dígitos ASCII entre 1 y 5
+- cierra: P-limites-ingreso-9 — T10: `NUM_PROXIES` sale de `REST_FRAMEWORK`
+- cierra: P-pendientes-heredados-15 — T10: `dev.py` aborta con cualquier variable `RAILWAY_*`
+- cierra: P-pendientes-heredados-21 — T10: `NUM_PROXIES` obligatoria y `DatabaseCache` compartida
+- cierra: P-contrato-app-2 — T2 y T6: `TopeCuerpoMiddleware` corta por `Content-Length` antes de leer el cuerpo
+- cierra: P-contrato-app-6 — T2 y T6: 64 KB en los dos logins, antes de `CsrfViewMiddleware`
+- cierra: P-demo-cliente-1 — T10 y T11: `MEDIA_ROOT` obligatoria y volumen en `/data`
+- cierra: P-demo-cliente-4 — T7 y T10: `variables_railway` mira el prefijo `RAILWAY_`
+- cierra: P-demo-cliente-5 — T11 y T14: `NUM_PROXIES` en la infraestructura y en la guía, con su comprobación
+- cierra: P-demo-cliente-6 — T7 y T10: solo orígenes https sin comodines
+- cierra: P-demo-cliente-7 — T7 y T10: `*` no se acepta en `ALLOWED_HOSTS`
+- cierra: P-demo-cliente-9 — T11: `.env.example` solo lleva variables que leen los settings, con test
+- cierra: P-demo-cliente-13 — T11: `railway.json` se reemplaza por `.railway/railway.ts`, comprobado con los tipos del paquete oficial
+- cierra: P-trabajo-sin-conexion-17 — T11: cron de Railway cada hora
+- cierra: P-trabajo-sin-conexion-22 — T11: `VISITA_ABIERTA_TOPE_HORAS` está en la guía, con test
+- cierra: P-panel-8 — T7 y T10: `SITE_URL` exige un origen https
+- cierra: P-panel-16 — T10: el turno de Nominatim usa la caché compartida
+- cierra: P-panel-23 — T2 y T6: todo POST tiene tope de cuerpo
+- cierra: P-separacion-web-2 — T7, T10 y T13: `SITE_URL` https, sin ruta ni direcciones locales
+- cierra: P-puntos-control-6 — la migración `sitios.0005` ya no existe (migraciones rehechas el 2026-10-20); la guía pide backup antes de migrar
+- cierra: P-puntos-control-10 — T11: `cerrar_visitas_abiertas` programado cada hora
+- cierra: P-sitio-publico-16 — WhiteNoise con `CompressedManifestStaticFilesStorage`: nombres con hash y caché larga
+- cierra: P-flujo-sitio-15 — T11: la guía pide `showmigrations` sobre cualquier base preexistente; hoy no hay proyecto en Railway
+- cierra: P-multiempresa-54 — T10: `CORREO_PLATAFORMA` obligatoria en producción
