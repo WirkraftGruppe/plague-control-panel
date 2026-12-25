@@ -261,25 +261,28 @@
 
 - **Ola**: 3
 - **Depende de**: T10
-- **Puede tocar**: `docs/despliegue.md`, `.env.example`, `railway.json`, `railway.cron.json`, `config/tests/test_documentacion_despliegue.py`
+- **Puede tocar**: `docs/despliegue.md`, `.env.example`, `.railway/railway.ts`, `.railway/package.json`, `.railway/package-lock.json`, `railway.json` (se borra), `config/tests/test_documentacion_despliegue.py`
 - **No puede tocar**: `docs/planes/`, `config/settings/`, `config/entorno.py`, `apps/`, `.github/`
 - **Skill a leer antes**: `.claude/skills/convenciones-proyecto/SKILL.md` § Variables de entorno
 - **Worktree**: sí
 - **Presupuesto**: 500 líneas agregadas
 - **Qué hacer**:
-  - `railway.json`: `preDeployCommand` con `python manage.py migrate --noinput && python manage.py createcachetable`; `startCommand` `gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 2 --timeout 120` (supera los 15 s del PDF más la subida de un plano de 20 MB con un enlace lento).
-  - `railway.cron.json`: servicio cron con `cronSchedule` `0 * * * *`, `startCommand` `python manage.py cerrar_visitas_abiertas` y `restartPolicyType` `NEVER`; sin `preDeployCommand` (las migraciones las corre solo el servicio web) y sin volumen (el comando no lee `media/`). La guía dice que el servicio cron comparte las variables del web.
+  - Railway dio de baja `railway.json` (los servicios nuevos no lo admiten; deja de leerse el 2027-01-01): se borra y lo reemplaza `.railway/railway.ts`, que el usuario aplica con `railway config apply` sobre un proyecto nuevo. `.railway/package.json` fija la versión exacta del paquete `railway`, con su lock.
+  - Servicio web: build `python manage.py collectstatic --noinput`; `preDeployCommand` con `python manage.py migrate --noinput && python manage.py createcachetable`; `startCommand` `gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 2 --timeout 120` (supera los 15 s del PDF más la subida de un plano de 20 MB con un enlace lento); reinicio `ON_FAILURE`; volumen en `/data`; Postgres.
+  - Servicio cron: `cronSchedule` `0 * * * *`, `startCommand` `python manage.py cerrar_visitas_abiertas` y `restartPolicyType` `NEVER`; sin `preDeployCommand` (las migraciones las corre solo el servicio web) y sin volumen (el comando no lee `media/`). Toma del web las variables por referencia, salvo `SECRET_KEY`, que es propia. Sin secretos ni datos de contacto en el archivo.
   - `.env.example`: todas las variables que lee un setting, con un ejemplo y su efecto; sin `STORAGE_BACKEND` ni las de AWS.
-  - `docs/despliegue.md` reescrito como pasos numerados para el usuario: proyecto, Postgres, volumen en `/data`; cada variable con un ejemplo (también `ATRASO_MAXIMO_APP_HORAS` y `VISITA_ABIERTA_TOPE_HORAS`, con efecto y valor por defecto); `showmigrations` previo (P-flujo-sitio-15); `migrate` y `createcachetable`; usuario `plataforma`, primera empresa y su administrador; servicio cron con la ruta de su archivo de configuración y una ejecución por hora; comprobaciones posteriores (login, alta de sitio, subida de plano, QR, `/admin/` solo plataforma, ingreso desde la app); dominio definitivo y cambio de `SITE_URL`; respaldo de Postgres y del volumen; volver atrás un despliegue, con la advertencia de `sitios.0005` (P-puntos-control-6).
+  - `docs/despliegue.md` reescrito como pasos numerados para el usuario: proyecto, Postgres, volumen en `/data`; cada variable con un ejemplo (también `ATRASO_MAXIMO_APP_HORAS` y `VISITA_ABIERTA_TOPE_HORAS`, con efecto y valor por defecto); `showmigrations` previo (P-flujo-sitio-15); `migrate` y `createcachetable`; usuario `plataforma`, primera empresa y su administrador; aplicar `.railway/railway.ts` (revisando `railway config plan` antes) y comprobar el servicio cron, una ejecución por hora; comprobar `NUM_PROXIES` en la instancia real, porque Railway no garantiza la cantidad de saltos; comprobaciones posteriores (login, alta de sitio, subida de plano, QR, `/admin/` solo plataforma, ingreso desde la app); dominio definitivo y cambio de `SITE_URL`; respaldo de Postgres y del volumen; volver atrás un despliegue, con la advertencia de `sitios.0005` (P-puntos-control-6).
 - **Criterios**:
   - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_guia_nombra_las_variables_obligatorias_y_de_horas --keepdb`
   - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_cron_una_ejecucion_por_hora --keepdb`
   - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_env_example_sin_variables_que_nadie_lee --keepdb`
-  - `[grep-1]` `grep -n "\-\-workers 2 \-\-timeout 120" railway.json`
-  - `[grep-1]` `grep -n "cronSchedule" railway.cron.json`
+  - `[test]` `PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_documentacion_despliegue.DocumentacionDespliegueTests.test_solo_el_web_migra_y_monta_el_volumen --keepdb`
+  - `[no-existe]` `railway.json`
+  - `[existe]` `.railway/package-lock.json`
+  - `[grep-1]` `grep -n "\-\-workers 2 \-\-timeout 120" .railway/railway.ts`
+  - `[grep-1]` `grep -n "cronSchedule" .railway/railway.ts`
+  - `[grep-1]` `grep -n "createcachetable" .railway/railway.ts`
   - `[grep-0]` `grep -n "STORAGE_BACKEND" .env.example`
-  - `[grep-1]` `grep -n "createcachetable" railway.json`
-  - `[grep-0]` `grep -n "preDeployCommand" railway.cron.json`
   - `[cmd]` `bash .claude/hooks/presupuesto.sh . '<commit_base>' 500 --subtarea T11`
 
 ### T12 — Integración ola 3 y cierre (principal)
