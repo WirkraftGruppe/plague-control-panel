@@ -69,15 +69,18 @@ def _origen_https(nombre, crudo):
 
 
 def _es_host_local(host):
-    """Indica si el host es localhost o una dirección de loopback."""
+    """Indica si el host apunta a la propia máquina o no es una dirección usable."""
     host = host.rstrip(".")
     if host == "localhost" or host.endswith(".localhost"):
         return True
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
-        return False
-    return ip.is_loopback
+        # Formas abreviadas de IPv4 (127.1, 2130706433, 0x7f000001) que el
+        # navegador sí resuelve: ningún dominio termina en una etiqueta numérica.
+        return bool(re.fullmatch(r"[0-9]+|0x[0-9a-f]*", host.rsplit(".", 1)[-1]))
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return ip.is_loopback or ip.is_unspecified
 
 
 def validar_num_proxies(crudo):
