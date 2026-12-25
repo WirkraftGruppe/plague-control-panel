@@ -404,3 +404,18 @@
 - duración: 2.8 s
 - Veredicto: PASA
 
+## 2026-12-25 13:10 — tarea T9 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: 5a1df39
+- Contrato: modificado y aceptado (5970899, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: —) `T9 [cmd] git log --oneline plan/despliegue-railway | grep -q "T7: integra despliegue-railway-T7"`
+  - PASA (exit 0, nuevo: —) `T9 [cmd] git log --oneline plan/despliegue-railway | grep -q "T8: integra despliegue-railway-T8"`
+  - PASA (exit 0, nuevo: —) `T9 [cmd] git log --oneline plan/despliegue-railway | grep -q "T13: integra despliegue-railway-T13"`
+  - PASA (exit 0, nuevo: —) `T9 [cmd] gh pr checks plan/despliegue-railway`
+  - PASA (exit 0, nuevo: —) `T9 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 40 --subtarea T9`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 1.9 s
+- Veredicto: PASA
+
