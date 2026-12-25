@@ -391,3 +391,16 @@
 - duración: 123.9 s
 - Veredicto: PASA
 
+## 2026-12-25 13:02 — tarea T13 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: 9c97599
+- Contrato: modificado y aceptado (5970899, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: sí) `T13 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_site_url_rechaza_formas_abreviadas_de_ip_local --keepdb`
+  - PASA (exit 0, nuevo: sí) `T13 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno.ValidadoresTests.test_variables_obligatorias_de_produccion --keepdb`
+  - PASA (exit 0, nuevo: —) `T13 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 100 --subtarea T13`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 2.8 s
+- Veredicto: PASA
+
