@@ -359,6 +359,7 @@ commit_base: 868d148
 | T11 | PASA | ceac329 | f75986b |
 | T12 | pendiente | | |
 | T13 | PASA | 144374b | 9c97599 |
+| T14 | pendiente | | |
 
 ### Revisiones
 
@@ -368,9 +369,11 @@ commit_base: 868d148
 | 2026-12-14 19:23 | plan | 1 | 0 | 4 |
 | 2026-12-14 19:23 | plan | 1 | 0 | 1 |
 | 2026-12-14 19:24 | plan | 0 | 0 | 3 |
+| 2026-12-25 16:19 | cierre (T1 a T10 y T13) | 2 | 0 | 6 |
+| 2026-12-25 16:19 | cierre (T11) | 0 | 1 | 6 |
 
-Auditoría: pendiente
-Hallazgos: pendiente
+Auditoría: 2026-12-25 16:19 — 0 bloqueantes, 2 importantes, 3 menores, 5 observaciones
+Hallazgos: 2 bloqueantes de la revisión, 2 importantes y 1 observación (filtro de logging) de la auditoría a T14; el resto en `### Problemas`
 
 ### Decisiones del plan
 
