@@ -327,13 +327,13 @@ commit_base: 868d148
 | T4 | PASA | a351baa | 84f2066 |
 | T5 | PASA | 2a39049 | 84f2066 |
 | T6 | PASA | d4a1cee | 84f2066 |
-| T7 | pendiente | | |
-| T8 | pendiente | | |
-| T9 | pendiente | | |
-| T10 | pendiente | | |
+| T7 | PASA | fc08dcd | 0523c63 |
+| T8 | PASA | c6f6891 | 7e9ea90 |
+| T9 | PASA | — | 5a1df39 |
+| T10 | PASA | 19bef74 | 19bef74 |
 | T11 | pendiente | | |
 | T12 | pendiente | | |
-| T13 | pendiente | | |
+| T13 | PASA | 144374b | 9c97599 |
 
 ### Revisiones
 

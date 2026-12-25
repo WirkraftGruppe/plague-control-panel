@@ -419,3 +419,30 @@
 - duración: 1.9 s
 - Veredicto: PASA
 
+## 2026-12-25 13:15 — tarea T10 de 2026-12-14-despliegue-railway.md
+
+- HEAD verificado: 19bef74
+- Contrato: modificado y aceptado (5970899, decisión del usuario)
+- Criterios:
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_arranca_con_conjunto_valido --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_sin_num_proxies --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_con_num_proxies_invalido --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_sin_site_url --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_con_site_url_invalida --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_sin_csrf_trusted_origins --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_con_csrf_trusted_origins_invalido --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_con_allowed_hosts_comodin --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_sin_correo_plataforma --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_aborta_sin_media_root --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_produccion_usa_cache_en_base_de_datos --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.EntornoProdTests.test_migrate_de_produccion_sobre_base_vacia_no_falla_el_check --keepdb`
+  - PASA (exit 0, nuevo: sí) `T10 [test] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config.tests.test_entorno_prod.DesarrolloEnRailwayTests.test_aborta_con_solo_railway_project_id --keepdb`
+  - PASA (exit 1, nuevo: —) `T10 [grep-0] grep -n "\"NUM_PROXIES\": NUM_PROXIES" config/settings/base.py`
+  - PASA (exit 0, nuevo: —) `T10 [cmd] PYTHONIOENCODING=utf-8 DJANGO_ENV=development ./venv/Scripts/python.exe manage.py test config --keepdb`
+  - PASA (exit 0, nuevo: —) `T10 [cmd] gh pr checks plan/despliegue-railway`
+  - PASA (exit 0, nuevo: —) `T10 [cmd] bash .claude/hooks/presupuesto.sh . '<commit_base>' 350 --subtarea T10`
+  - PASA (exit 0, nuevo: —) `versionados limpios (sin cambios versionados; solo las rutas de Puede tocar; plan y recibo excluidos)`
+  - PASA (exit 0, nuevo: —) `commits de la tarea dentro de Puede tocar`
+- duración: 43.9 s
+- Veredicto: PASA
+
