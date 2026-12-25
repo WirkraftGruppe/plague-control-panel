@@ -1,74 +1,137 @@
-# Despliegue en Railway (a mano)
+# Despliegue en Railway
 
-Guía para alojar una instancia de Detach. Nada de esto se ejecuta solo: lo hace el usuario desde su cuenta. La configuración ya está en el repositorio (`railway.json`, `.python-version`, `config/settings/prod.py`).
+Guía para crear desde cero una instancia de Detach en Railway. Nada se ejecuta solo: cada paso lo hacés vos desde tu cuenta. Los comandos `python manage.py …` marcados "en el servicio" se corren en la consola del servicio web (`railway ssh`).
 
-## 1. Cuenta y servicio
-1. Crear la cuenta en railway.com y conectar el repositorio de GitHub.
-2. `New Project` -> `Deploy from GitHub repo` -> elegir el repositorio y la rama a alojar.
-3. Railway lee `railway.json`:
-   - Build: `python manage.py collectstatic --noinput`.
-   - Antes de cada despliegue: `python manage.py migrate --noinput`.
-   - Inicio: `gunicorn config.wsgi --bind 0.0.0.0:$PORT --timeout 60`.
-4. Python 3.13 sale de `.python-version`.
+La infraestructura está descrita en `.railway/railway.ts`:
 
-## 2. Base de datos
-1. En el entorno de Railway: `New` -> `Database` -> `Add PostgreSQL`.
-2. En el servicio web, variable `DATABASE_URL` como referencia a la base: `${{Postgres.DATABASE_URL}}`.
-
-## 3. Variables del servicio web
-| Variable | Valor |
+| Recurso | Qué hace |
 |---|---|
-| `DJANGO_ENV` | `production` (obligatoria; con `development` el arranque aborta en Railway) |
-| `SECRET_KEY` | una clave larga y aleatoria, propia de esta instancia |
-| `DATABASE_URL` | referencia a Postgres (punto 2) |
-| `ALLOWED_HOSTS` | el dominio público, p. ej. `demo.up.railway.app` (si queda vacío, el arranque aborta) |
-| `CSRF_TRUSTED_ORIGINS` | el mismo dominio con esquema, p. ej. `https://demo.up.railway.app` (varios, separados por comas) |
-| `SITE_URL` | `https://demo.up.railway.app` (base del contenido de los QR). **Obligatoria**: sin ella el arranque aborta |
-| `CORREO_PLATAFORMA` | contacto del operador de Detach, que va en el User-Agent de Nominatim. Opcional, pero **conviene definirla en producción**: sin ella se usa `plataforma@example.com`, un correo inexistente, contra la política de Nominatim |
-| `MEDIA_ROOT` | `/data/media` (ruta del volumen, punto 4) |
+| `web` | `collectstatic` en el build; `migrate` y `createcachetable` antes de cada despliegue; `gunicorn` con 2 workers y timeout de 120 s; reinicio ante fallas; volumen en `/data` |
+| `cerrar-visitas` | cron que corre `cerrar_visitas_abiertas` una vez por hora; sin volumen ni migraciones |
+| `Postgres` | base de datos |
+| `media` | volumen de fotos, planos y logos |
 
-`SITE_URL` también debe estar definida **antes del build**: `prod.py` aborta con `ImproperlyConfigured` al importar los settings con `DJANGO_ENV=production`, y el build de Railway corre `collectstatic` (y el despliegue, `migrate`) con esas variables; sin ella fallan el build y el despliegue, no solo el arranque.
+Railway **no lee `.railway/` al desplegar**: los cambios de ese archivo se aplican con la CLI (paso 3). Los servicios toman el código de la rama `main`, y Python sale de `.python-version`.
 
-El dominio público se genera en `Settings` -> `Networking` -> `Generate Domain`. Las variables no se versionan: `.env.example` solo lista los nombres.
+## 1. Antes de empezar
+1. Tené una cuenta de Railway con acceso al repositorio de GitHub, y el código en `main`.
+2. Instalá Node 22 o posterior y la CLI de Railway 5.42.1 o posterior.
+3. Si vas a reutilizar una base que ya existía (en una instancia nueva la base está vacía y salteás este punto), corré contra ella, antes de desplegar:
+   ```bash
+   DJANGO_ENV=development DATABASE_URL=<url de esa base> python manage.py showmigrations sitios visitas
+   ```
+   Si aparece `0008_ubicacion_fijada_y_precision`, pará: esa base tiene un esquema anterior a las migraciones actuales y no se puede migrar.
+4. Si esa base tiene usuarios `demo-*`, borralos: con `DEBUG=False`, el control `accounts.E001` aborta `migrate`.
 
-## 4. Volumen para `media/`
-Fotos y planos se guardan en disco (`MEDIA_ROOT`). El disco del contenedor se pierde en cada despliegue, así que hace falta un volumen:
-1. En el servicio web: `Settings` -> `Volumes` -> `Add Volume`, punto de montaje `/data`.
-2. `MEDIA_ROOT=/data/media`.
+## 2. Variables
+Las de producción ya están en `.railway/railway.ts`; la única que cargás a mano es `CORREO_PLATAFORMA`. Si falta una obligatoria o es inválida, el arranque aborta con un `ImproperlyConfigured` que la nombra.
 
-Sin volumen, las imágenes subidas desaparecen en el siguiente despliegue (P-demo-cliente-1). Los respaldos del volumen y de Postgres son responsabilidad del usuario.
+| Variable | Obligatoria | Ejemplo | Efecto |
+|---|---|---|---|
+| `DJANGO_ENV` | sí | `production` | elige los settings; con `development` en Railway el arranque aborta |
+| `SECRET_KEY` | sí | la genera Railway | firma sesiones y tokens; cada servicio tiene la suya |
+| `DATABASE_URL` | sí | `${{Postgres.DATABASE_URL}}` | base de datos |
+| `ALLOWED_HOSTS` | sí | `app.example.com` | hosts que atiende Django |
+| `CSRF_TRUSTED_ORIGINS` | sí | `https://app.example.com` | orígenes aceptados en los formularios |
+| `SITE_URL` | sí | `https://app.example.com` | origen que se graba en los QR |
+| `NUM_PROXIES` | sí | `1` | proxies delante de Django (1 a 5); paso 6 |
+| `CORREO_PLATAFORMA` | sí | `operaciones@example.com` | tu contacto, que va en el User-Agent de Nominatim |
+| `MEDIA_ROOT` | sí | `/data/media` | carpeta de archivos, dentro del volumen |
+| `ATRASO_MAXIMO_APP_HORAS` | no (72) | `96` | atraso máximo de lo que manda la app tras trabajar sin conexión; lo más viejo se rechaza y se carga a mano. Va en `web` |
+| `VISITA_ABIERTA_TOPE_HORAS` | no (36) | `48` | horas desde la apertura tras las que se cierra una visita aunque tenga actividad; mínimo 16. Va en `cerrar-visitas` y en `web` |
+| `ATRASO_MAXIMO_HORAS` | no (168) | `240` | atraso máximo de la carga manual del panel. Va en `web` |
+| `DISTANCIA_MAXIMA_M` | no (300) | `200` | metros a partir de los cuales un escaneo marca incidencia (50 a 5000). Va en `web` |
 
-## 5. Primer ingreso
-Con la base vacía no hay usuarios ni empresas. Desde la consola del servicio (`railway ssh` o la pestaña de comandos):
-1. `python manage.py createsuperuser` crea el usuario `plataforma` (sin empresa, único con acceso a `/admin/`).
-2. Entrar a `/admin/` con ese usuario y dar de alta la primera `Empresa` (nombre; logo y correo, opcionales). Cada empresa nueva arranca con el catálogo de servicios y productos vacío.
-3. `python manage.py crear_usuario <usuario> --rol administrador --empresa <id de la empresa>` crea su primer administrador.
-4. Ese administrador carga desde `/panel/` a los demás usuarios de su empresa (también se pueden crear en `/admin/`).
+Las horas son enteros entre 1 y 8760. Para cambiar una opcional, agregala al `env` del servicio en `.railway/railway.ts` y aplicá. Si preferís cargarla en el panel, comprobá en `railway config plan` que no proponga quitarla.
 
-## 5 bis. Respaldo y comandos que recorren toda la base
+## 3. Crear el proyecto y aplicar la infraestructura
+1. Iniciá sesión y creá un proyecto **vacío**, y vinculalo a tu copia del repositorio:
+   ```bash
+   railway login
+   railway init
+   railway link
+   ```
+2. Instalá la dependencia del archivo y revisá qué se va a hacer:
+   ```bash
+   (cd .railway && npm ci)
+   railway config plan
+   ```
+   En un proyecto nuevo todo tiene que ser **altas y 0 bajas**. Si aparece una baja, pará y no apliques.
+3. Aplicá:
+   ```bash
+   railway config apply
+   ```
+4. El primer despliegue **falla a propósito** (ya en el build, porque `collectstatic` carga los settings): todavía no hay dominio ni `CORREO_PLATAFORMA`. Seguí con los puntos 5 a 7.
+5. En el servicio `web`: `Settings` -> `Networking` -> `Generate Domain`. De ahí salen `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` y `SITE_URL`.
+6. En las variables del servicio `web`, definí `CORREO_PLATAFORMA` con tu correo. El archivo no lo contiene y lo conserva al volver a aplicar.
+7. Volvé a desplegar `web` y después `cerrar-visitas`.
+8. En el registro del pre-deploy de `web`, comprobá que corrieron `migrate` y `createcachetable` (crea la tabla de la caché que usan los límites de ingreso). El pre-deploy corre en un contenedor aparte, sin volumen; si falla, el despliegue no sigue.
+
+En aplicaciones posteriores, mirá siempre el plan antes: si propone cambiar una `SECRET_KEY` ya generada o borrar algo, pará.
+
+**Cron.** En el registro de `cerrar-visitas` tiene que haber una ejecución por hora que termina con `Visitas cerradas por sistema: N`. El horario es UTC, el mínimo entre ejecuciones es de 5 minutos, el proceso tiene que terminar solo y, si la ejecución anterior sigue corriendo, Railway saltea la nueva.
+
+**Volumen.** Cada servicio admite uno solo; con volumen no hay réplicas y cada redespliegue tiene un corte breve. Si la imagen no corre como root puede haber problemas de permisos (`RAILWAY_RUN_UID=0`): la subida de un plano (paso 7) es la comprobación.
+
+## 4. Primer usuario y primera empresa
+1. En el servicio: `python manage.py createsuperuser`. Crea el usuario `plataforma`, sin empresa y el único con acceso a `/admin/`.
+2. Entrá a `/admin/` y creá la primera `Empresa` (nombre; logo y correo son opcionales). Anotá su id, que aparece en la dirección al editarla. Arranca con el catálogo de servicios y productos vacío.
+3. En el servicio, creá su administrador (pide la contraseña dos veces, de 12 caracteres como mínimo):
+   ```bash
+   python manage.py crear_usuario <usuario> --rol administrador --empresa <id>
+   ```
+4. Ese administrador carga desde `/panel/` a los demás usuarios de su empresa.
+
+## 5. Dominio definitivo
+Hacelo **antes de imprimir los QR**: los ya impresos siguen apuntando al dominio viejo.
+1. Agregá tu dominio propio al servicio `web` y configurá el DNS. Los pasos no están comprobados en esta guía: seguí la documentación de Railway (se espera que sea en `Settings` -> `Networking`).
+2. En `.railway/railway.ts`, cambiá `ALLOWED_HOSTS` por el dominio (`app.example.com`) y `CSRF_TRUSTED_ORIGINS` y `SITE_URL` por el origen literal (`https://app.example.com`). `cerrar-visitas` los toma por referencia.
+3. `railway config plan`, revisá y `railway config apply`.
+
+## 6. Comprobar `NUM_PROXIES` (antes de compartir la instancia)
+Railway no garantiza una cantidad fija de saltos en `X-Forwarded-For`. Se arranca con `1` y se comprueba en la instancia real.
+
+Cómo cuenta la aplicación (`apps/accounts/red.py`): con `NUM_PROXIES=N` toma la IP número N contando **desde la derecha** de `X-Forwarded-For`; si hay menos de N entradas, usa la IP de la conexión. Con `1` es la última.
+
+El ingreso se bloquea a los 20 intentos fallidos por IP en una ventana de 15 minutos. Usá un usuario **inexistente y distinto en cada intento**, para no chocar antes con el cupo por usuario.
+
+1. **Valor bajo.** Desde una red A, fallá 20 veces en `/panel/ingresar/`; el siguiente intento tiene que responder "Demasiados intentos fallidos". Enseguida, desde otra red B (datos móviles), intentá ingresar. Si B también está bloqueada, todos comparten IP: subí de a 1.
+2. **Valor alto.** Con A todavía bloqueada, repetí el ingreso desde A mandando un `X-Forwarded-For` inventado:
+   ```bash
+   U=https://<tu dominio>/panel/ingresar/
+   curl -s -c cookies.txt -o /dev/null $U
+   TOKEN=$(grep csrftoken cookies.txt | cut -f7)
+   curl -s -b cookies.txt -o /dev/null -w "%{http_code}\n" -H "Referer: $U" -H "X-Forwarded-For: 203.0.113.7" -d "csrfmiddlewaretoken=$TOKEN&username=prueba-nueva&password=incorrecta" $U
+   ```
+   Tiene que responder `429`. Con `200` se destrabó: bajá de a 1.
+3. Para cambiar el valor, editá `NUM_PROXIES` en `.railway/railway.ts`, aplicá, esperá 15 minutos y repetí las dos pruebas. Si no lográs que pasen ambas, no compartas la instancia.
+
+## 7. Comprobaciones posteriores
+1. Ingresá a `/panel/` con el administrador.
+2. Creá un sitio de prueba.
+3. Subí un plano al sitio y comprobá que se ve. Volvé a desplegar `web` y comprobá que sigue ahí (volumen).
+4. Creá un punto, bajá su etiqueta QR y escaneala: tiene que abrir `https://<tu dominio>/q/…`.
+5. Comprobá que `/admin/` deja entrar al usuario `plataforma` y no al administrador.
+6. Creá un empleado e ingresá desde la app.
+
+## 8. Respaldo
+Railway permite backups de volúmenes, incluido el de Postgres: manuales y programados (diario, semanal, mensual), con restauración en el lugar o en un servicio nuevo. En el plan Pro la base trae los programados activos; en otros planes, activalos o comprobá si están disponibles. Hacelo para `Postgres` **y** para `media`, y probá una restauración. Borrar un volumen borra sus backups.
+
+### Respaldo por comando y comandos que recorren toda la base
 Los modelos de empresa tienen una guardia que lanza `ConsultaSinEmpresa` al listar sin acotar por empresa, y fallan cerrado:
-- `dumpdata` va siempre con `--all` (usa el manager sin guardia); sin `--all` falla. El comando completo, que escribe con `-o` fuera del volumen de media:
-
+- `dumpdata` va siempre con `--all` (usa el manager sin guardia); sin `--all` falla. Este comando escribe fuera del volumen de media:
   ```bash
   python manage.py dumpdata --all --natural-foreign --exclude sessions --exclude token_blacklist --exclude contenttypes --exclude auth.permission -o /tmp/respaldo.json
   ```
 - **Advertencia:** el archivo tiene datos personales y hashes de contraseñas. Va cifrado, no se deja en el contenedor y se borra al bajarlo. El respaldo recomendado sigue siendo el de Postgres.
-- Ni `sin_filtro_empresa()` ni `Modelo.todos` se usan en `manage.py shell` de producción para consultas ad hoc.
-- Los comandos de `django-simple-history` que recorren todos los registros (`clean_duplicate_history --auto`, `populate_history`) fallan con la guardia. Si hace falta correrlos, hay que envolverlos en `with sin_filtro_empresa():` (`apps.empresas.consultas`), por ejemplo desde un comando propio.
+- No uses `sin_filtro_empresa()` ni `Modelo.todos` en `manage.py shell` de producción para consultas sueltas.
+- Los comandos de `django-simple-history` que recorren todos los registros (`clean_duplicate_history --auto`, `populate_history`) fallan con la guardia. Si hace falta correrlos, envolvelos en `with sin_filtro_empresa():` (`apps.empresas.consultas`), por ejemplo desde un comando propio.
 
-## 6. Por qué `cargar_demo` no corre sobre Postgres
-`cargar_demo` solo corre con `DEBUG`, `DJANGO_ENV=development` y SQLite (decisión 2026-10-06 en `docs/decisiones.md`): con una `DATABASE_URL` de producción sembraría un administrador con clave pública, y una base "local" por HOST no se puede asegurar. En Railway, `DJANGO_ENV=production` y `DEBUG=False`, por lo que el comando se niega. Una instancia alojada queda sin datos de demo; mostrarlos ahí requiere una decisión nueva del usuario (P-demo-cliente-3).
+## 9. Volver atrás un despliegue
+1. Antes de cada despliegue con migraciones, hacé un backup de Postgres.
+2. En el menú del despliegue anterior, elegí `Rollback`: vuelve a desplegar ese código.
+3. **No cuentes con que revierta la base de datos.** Si el despliegue corrió migraciones que el código anterior no admite, restaurá el backup previo.
+4. La advertencia anterior sobre `sitios.0005` (no se revertía con más de un sitio, P-puntos-control-6) era de una migración que ya no existe: las migraciones se rehicieron y `sitios` arranca en `0001_initial`.
 
-## 7. Pendientes de `despliegue` que siguen abiertos
-Esta configuración no los cierra. Listarlos con:
-
-```bash
-py -3 .claude/hooks/pendientes.py
-```
-
-Los de más peso antes de abrir la instancia al público:
-- `NUM_PROXIES` obligatorio y `CACHES` compartida (P-pendientes-heredados-21, P-limites-ingreso-3): detrás del proxy de Railway todas las peticiones comparten IP.
-- Tope de bytes de las subidas en el proxy o con un middleware (P-panel-23, P-contrato-app-2, P-contrato-app-6).
-- Programar `cerrar_visitas_abiertas` (P-puntos-control-10): no hay cron configurado.
-- Timeout del worker mayor que `TIEMPO_MAXIMO_PDF` (P-puntos-control-30): `--timeout 60` ya lo cumple.
-- Prueba contra PostgreSQL de los bloqueos (P-robustez-datos-7).
+## 10. Por qué `cargar_demo` no corre sobre Postgres
+`cargar_demo` solo corre con `DEBUG`, `DJANGO_ENV=development` y SQLite (decisión 2026-10-06 en `docs/decisiones.md`): con una `DATABASE_URL` de producción sembraría un administrador con clave pública, y una base "local" por HOST no se puede asegurar. En Railway, `DJANGO_ENV=production` y `DEBUG=False`, por lo que el comando se niega. Una instancia alojada queda sin datos de demo; mostrarlos ahí requiere una decisión nueva tuya (P-demo-cliente-3).
