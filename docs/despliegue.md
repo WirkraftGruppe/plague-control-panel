@@ -95,16 +95,36 @@ Cómo cuenta la aplicación (`apps/accounts/red.py`): con `NUM_PROXIES=N` toma l
 
 El ingreso se bloquea a los 20 intentos fallidos por IP en una ventana de 15 minutos. Usá un usuario **inexistente y distinto en cada intento**, para no chocar antes con el cupo por usuario.
 
-1. **Valor bajo.** Desde una red A, fallá 20 veces en `/panel/ingresar/`; el siguiente intento tiene que responder "Demasiados intentos fallidos". Enseguida, desde otra red B (datos móviles), intentá ingresar. Si B también está bloqueada, todos comparten IP: subí de a 1.
-2. **Valor alto.** Con A todavía bloqueada, repetí el ingreso desde A mandando un `X-Forwarded-For` inventado:
+**La ventana de 15 minutos es fija**, no corre desde tu primer intento: cambia a los minutos `:00`, `:15`, `:30` y `:45` de cada hora. Empezá cada comprobación apenas pasado uno de ellos. Si no llegás a terminarla antes del siguiente, repetila sin cambiar el valor.
+
+`curl` y el navegador tienen que salir por la misma versión de IP: acá se usa IPv4 (`curl -4`; en la red A, el navegador sin IPv6).
+
+### Comprobación directa (primero)
+Mira qué IP contó la aplicación.
+
+1. Desde una red A, averiguá tu IPv4 pública:
+   ```bash
+   curl -4 -s https://api.ipify.org
+   ```
+2. Desde la misma red, hacé un ingreso fallido mandando un `X-Forwarded-For` inventado. Tiene que responder `200`:
    ```bash
    U=https://<tu dominio>/panel/ingresar/
-   curl -s -c cookies.txt -o /dev/null $U
+   curl -4 -s -c cookies.txt -o /dev/null $U
    TOKEN=$(grep csrftoken cookies.txt | cut -f7)
-   curl -s -b cookies.txt -o /dev/null -w "%{http_code}\n" -H "Referer: $U" -H "X-Forwarded-For: 203.0.113.7" -d "csrfmiddlewaretoken=$TOKEN&username=prueba-nueva&password=incorrecta" $U
+   curl -4 -s -b cookies.txt -o /dev/null -w "%{http_code}\n" -H "Referer: $U" -H "X-Forwarded-For: 203.0.113.7" -d "csrfmiddlewaretoken=$TOKEN&username=prueba-nueva&password=incorrecta" $U
    ```
-   Tiene que responder `429`. Con `200` se destrabó: bajá de a 1.
-3. Para cambiar el valor, editá `NUM_PROXIES` en `.railway/railway.ts`, aplicá, esperá 15 minutos y repetí las dos pruebas. Si no lográs que pasen ambas, no compartas la instancia.
+3. Dentro de la misma ventana, en el servicio `web`, reemplazá `TU_IP` por la del punto 1:
+   ```bash
+   python manage.py shell -c 'import time; from django.core.cache import cache; from apps.accounts.limites import _hash, grupo_de_ip; print(cache.get("ingreso:ip:%s:%d:0" % (_hash(grupo_de_ip("TU_IP")), time.time() // 900)))'
+   ```
+
+Con `1`, el valor es correcto: la aplicación contó tu IP. Con `None`, es incorrecto: probá el siguiente valor entre 1 y 5 (editá `NUM_PROXIES` en `.railway/railway.ts`, aplicá y repetí desde el punto 2). Si ninguno da `1`, no compartas la instancia.
+
+### Confirmación (después, en una ventana nueva)
+1. **Valor bajo.** Desde la red A, fallá 20 veces en `/panel/ingresar/`; el intento 21 tiene que responder "Demasiados intentos fallidos". Si no se bloquea, o cambió la ventana en el medio (repetí en la siguiente) o el valor es incorrecto (volvé a la comprobación directa). Enseguida, desde otra red B (datos móviles), intentá ingresar. Si B también está bloqueada, todos comparten IP o el valor es demasiado alto: volvé a la comprobación directa.
+2. **Valor alto.** Con A todavía bloqueada, repetí desde A los comandos del punto 2 de la comprobación directa. Ahora tienen que responder `429`. Con `200` se destrabó con la IP inventada: volvé a la comprobación directa.
+
+Si cambiás el valor, repetí todo en una ventana nueva. Si no lográs que pasen la comprobación directa y las dos pruebas, no compartas la instancia.
 
 ## 7. Comprobaciones posteriores
 1. Ingresá a `/panel/` con el administrador.

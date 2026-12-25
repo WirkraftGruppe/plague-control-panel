@@ -18,6 +18,7 @@ from django.test import (
     TransactionTestCase,
     override_settings,
 )
+from django.test.utils import CaptureQueriesContext
 
 from apps.accounts import limites
 from apps.accounts.models import User
@@ -246,3 +247,38 @@ class ReservaAtomicaTests(TransactionTestCase):
                 self.client.logout()
             for indice in (0, 1, 2):
                 self.assertEqual(_ocupados(_pedido(), "adm", indice), 0)
+
+
+@override_settings(CACHES=CACHES_DB)
+class BaldeLlenoTests(TestCase):
+    """Un pedido ya bloqueado casi no consulta la base: no reintenta cada lugar."""
+
+    # Medido: 1 consulta con la IP llena y 14 con el usuario lleno; antes, más de 100.
+    TOPE_CONSULTAS = 30
+
+    def setUp(self):
+        call_command("createcachetable", TABLA, verbosity=0)
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_balde_lleno_no_intenta_reservar(self):
+        for indice, cupo in ((0, 20), (2, 50)):
+            with self.subTest(balde=indice), _tiempo(INICIO):
+                cache.clear()
+                base, maximo, ventana = limites._baldes(_pedido(), "adm")[indice]
+                self.assertEqual(maximo, cupo)
+                cache.set_many(
+                    dict.fromkeys(limites._claves(base, maximo, ventana, INICIO), 1),
+                    ventana,
+                )
+                with (
+                    mock.patch.object(limites, "cache", wraps=cache) as espia,
+                    CaptureQueriesContext(connection) as consultas,
+                ):
+                    respuesta = self.client.post(
+                        URL, {"username": "adm", "password": "mala"}, REMOTE_ADDR=IP
+                    )
+                self.assertEqual(respuesta.status_code, 429)
+                agregadas = [x.args[0] for x in espia.add.call_args_list]
+                self.assertEqual([x for x in agregadas if x.startswith(f"{base}:")], [])
+                self.assertLessEqual(len(consultas), self.TOPE_CONSULTAS)

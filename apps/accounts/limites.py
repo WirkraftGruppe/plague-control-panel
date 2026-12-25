@@ -9,7 +9,9 @@ Cada intento de ingreso reserva un lugar en cada balde, antes de evaluar la
 contraseña: con `cache.add` sobre claves `<balde>:<número de ventana>:<n>`, con
 n de 0 al cupo - 1. Una clave no se reutiliza dentro de su ventana, así que la
 reserva es atómica en cualquier backend (en `DatabaseCache` es un INSERT con
-clave única; `incr` no sirve, porque ahí es get + set). Si algún balde no tiene
+clave única; `incr` no sirve, porque ahí es get + set). Antes se leen con una
+sola consulta los lugares ya ocupados, para no intentar `add` sobre ellos: la
+lectura no decide nada, la reserva la sigue decidiendo `add`. Si algún balde no tiene
 lugar se responde 429 sin evaluar la contraseña, así el bloqueo no sirve de
 oráculo y una ráfaga concurrente no evalúa más contraseñas que el cupo. Un
 ingreso correcto suelta sus lugares y vacía el balde (usuario, IP); uno fallido
@@ -95,8 +97,10 @@ def _claves(base, maximo, ventana, ahora):
 
 def _reservar_lugar(base, maximo, ventana, ahora):
     """Reserva el primer lugar libre con `cache.add`; None si el balde está lleno."""
-    for clave in _claves(base, maximo, ventana, ahora):
-        if cache.add(clave, 1, ventana):
+    claves = _claves(base, maximo, ventana, ahora)
+    ocupadas = cache.get_many(claves)
+    for clave in claves:
+        if clave not in ocupadas and cache.add(clave, 1, ventana):
             return clave
     return None
 
