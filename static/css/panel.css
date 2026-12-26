@@ -192,6 +192,9 @@ a:hover { color: var(--accion-hover); }
   font: inherit;
 }
 .campo textarea { padding: 10px 12px; }
+/* Dosis habitual: número y unidad lado a lado (la CSP bloquea `style=`). */
+.renglon-dosis { display: flex; gap: 8px; }
+.renglon-dosis > * { min-width: 0; }
 .campo input:focus, .campo select:focus, .campo textarea:focus, .buscador input:focus {
   outline: none;
   border-color: var(--accion);

@@ -5,8 +5,9 @@ from unittest import mock
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, override_settings
 
+from apps.api.views import ThrottleToken
 from config.settings import base
 
 
@@ -24,8 +25,15 @@ class AjustesIngresoTests(SimpleTestCase):
         with mock.patch.dict(os.environ, {"NUM_PROXIES": "2"}):
             self.assertEqual(base.leer_num_proxies(), 2)
 
-    def test_drf_usa_el_mismo_num_proxies(self):
-        self.assertEqual(settings.REST_FRAMEWORK["NUM_PROXIES"], settings.NUM_PROXIES)
+    def test_num_proxies_tiene_una_sola_fuente(self):
+        """DRF no lo define y los límites por IP leen `settings.NUM_PROXIES`."""
+        self.assertNotIn("NUM_PROXIES", settings.REST_FRAMEWORK)
+        pedido = RequestFactory().get(
+            "/", REMOTE_ADDR="10.0.0.1", HTTP_X_FORWARDED_FOR="192.0.2.1, 192.0.2.2"
+        )
+        for proxies, ip in ((0, "10.0.0.1"), (1, "192.0.2.2"), (2, "192.0.2.1")):
+            with self.subTest(proxies=proxies), override_settings(NUM_PROXIES=proxies):
+                self.assertEqual(ThrottleToken().get_ident(pedido), ip)
 
     def test_cupos_de_ingreso_definidos(self):
         self.assertEqual(settings.INTENTOS_FALLIDOS_POR_IP, 20)

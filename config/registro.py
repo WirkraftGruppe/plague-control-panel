@@ -6,7 +6,8 @@ from collections.abc import Mapping
 
 from django.db.models import Model
 
-# Fragmentos que, contenidos en el nombre de una clave, marcan su valor como sensible.
+# Fragmentos que, contenidos en el nombre de una clave, marcan su valor como sensible
+# (`access_key`, `apiToken`, `clienteCuit`).
 FRAGMENTOS_SENSIBLES = (
     "password",
     "contrasena",
@@ -20,8 +21,17 @@ FRAGMENTOS_SENSIBLES = (
     "latitud",
     "longitud",
     "telefono",
+    "teléfono",
     "contacto",
+    "sessionid",
 )
+# Palabras inocuas que contienen un fragmento: se quitan de la clave antes de buscar.
+PALABRAS_INOCUAS = ("secretaria", "secretario", "access_count", "circuito")
+# Palabras cortas: solo marcan como segmento entero (`latencia` no es `lat`). Los
+# segmentos se separan por guiones, guiones bajos y dígitos; admiten plural.
+PALABRAS_SENSIBLES = ("cuil", "dni", "lat", "lng", "cookie", "session")
+_SEPARADOR = re.compile(r"[^a-zñáéíóúü]+")
+_SENSIBLE = re.compile(r"(?:%s)s?" % "|".join(PALABRAS_SENSIBLES))
 OCULTO = "[oculto]"
 # Detalle de IntegrityError de PostgreSQL: "Key (cuit)=(2012…) already exists".
 _CLAVE_VALOR_DB = re.compile(r"Key \(([^)]*)\)=\(.*?\)(?= |$|\.)")
@@ -39,8 +49,13 @@ _ESTANDAR = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {
 
 
 def _es_sensible(clave):
-    return isinstance(clave, str) and any(
-        f in clave.lower() for f in FRAGMENTOS_SENSIBLES
+    if not isinstance(clave, str):
+        return False
+    resto = clave.lower()
+    for inocua in PALABRAS_INOCUAS:
+        resto = resto.replace(inocua, "_")
+    return any(f in resto for f in FRAGMENTOS_SENSIBLES) or any(
+        _SENSIBLE.fullmatch(x) for x in _SEPARADOR.split(resto)
     )
 
 

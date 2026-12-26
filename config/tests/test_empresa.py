@@ -4,14 +4,9 @@ from django.apps import apps
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from config.tests.test_settings import _correr
+from config.tests.test_settings import _ENTORNO_PROD, _correr
 
-_PROD = {
-    "DJANGO_ENV": "production",
-    "SECRET_KEY": "x" * 60,
-    "DATABASE_URL": "sqlite:///prod-test.sqlite3",
-    "ALLOWED_HOSTS": "demo.up.railway.app",
-}
+_PROD = {k: v for k, v in _ENTORNO_PROD.items() if k != "SITE_URL"}
 
 
 def _leer(expresion, **entorno):

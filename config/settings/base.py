@@ -26,6 +26,7 @@ def leer_num_proxies():
 
 
 # Proxies inversos de confianza delante de Django; define la IP real del cliente.
+# Única fuente: los límites por IP pasan por `ip_del_cliente`, no por DRF.
 NUM_PROXIES = leer_num_proxies()
 
 # Cupos del login del panel y del admin: solo cuentan los intentos fallidos.
@@ -141,7 +142,11 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Primero de la lista: es el último en procesar la respuesta.
+    "config.middleware.CacheControlApiMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # Antes de CsrfViewMiddleware, que parsea el cuerpo de los logins.
+    "config.middleware.TopeCuerpoMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -223,7 +228,7 @@ SESSION_COOKIE_SAMESITE = "Lax"
 # por defecto de Django) OSM responde 403. Hacia otros orígenes solo viaja el origen.
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
-# Un POST de visita lleva como máximo MAX_FOTOS (10) archivos; 12 deja margen.
+# Un POST de visita lleva como máximo MAX_FOTOS (2) archivos; 12 deja margen.
 DATA_UPLOAD_MAX_NUMBER_FILES = 12
 
 REST_FRAMEWORK = {
@@ -243,7 +248,6 @@ REST_FRAMEWORK = {
         # Altas de campo (sitio, punto, ubicación): no agotan crear_visita.
         "alta_campo": "300/hour",
     },
-    "NUM_PROXIES": NUM_PROXIES,
 }
 
 # `SpectacularSwaggerSplitView` con `?script` incrusta el token CSRF en JS; no es

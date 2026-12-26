@@ -1,4 +1,4 @@
-"""Límites de fallos de ingreso al panel y al admin (ventana deslizante)."""
+"""Límites de fallos de ingreso al panel y al admin (ventana fija)."""
 
 from unittest import mock
 

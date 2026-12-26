@@ -714,4 +714,5 @@ class FotoTests(BaseApiTests):
         r = self._api(self.admin).get(self.url)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r["Content-Type"], "image/jpeg")
-        r.close()
+        # Se consume en vez de `r.close()`: cerrar a mano cierra la conexión.
+        self.assertTrue(b"".join(r.streaming_content))

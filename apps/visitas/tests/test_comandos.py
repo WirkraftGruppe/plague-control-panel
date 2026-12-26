@@ -136,6 +136,14 @@ class RevisionDemoTests(TestCase):
     media_temporal = MEDIA_REVISION_DEMO
 
     @classmethod
+    def setUpClass(cls):
+        # La guarda exige SQLite; estas pruebas corren también contra Postgres.
+        cls.enterClassContext(
+            mock.patch("apps.panel.demo._es_sqlite", return_value=True)
+        )
+        super().setUpClass()
+
+    @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.media_temporal, ignore_errors=True)
         super().tearDownClass()

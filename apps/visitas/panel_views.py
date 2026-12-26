@@ -30,6 +30,7 @@ from apps.panel.listados import ListadoPanelMixin
 from apps.sitios.estado import EstadoVencimiento
 from apps.sitios.models import Sitio
 
+from .consultas_turnos import ETIQUETA_ATRASADO, condicion_atrasado, es_atrasado
 from .models import Foto, PuntoNoRevisado, Revision, Visita
 from .panel_forms import (
     FormSetProductos,
@@ -134,7 +135,9 @@ class ListadoVisitas(
             valor = filtros.get(parametro)
             if _es_id_valido(valor):
                 queryset = queryset.filter(**{campo: int(valor)})
-        if filtros.get("estado") in Visita.Estado.values:
+        if filtros.get("estado") == ETIQUETA_ATRASADO[0]:
+            queryset = queryset.filter(condicion_atrasado(timezone.localdate()))
+        elif filtros.get("estado") in Visita.Estado.values:
             queryset = queryset.filter(estado=filtros["estado"])
         if filtros.get("incidencia") in ("sin_revisar", "todas"):
             if filtros["incidencia"] == "sin_revisar":
@@ -164,11 +167,7 @@ class ListadoVisitas(
         ).order_by("programada_para", "pk")
         for visita in abiertos:
             fecha = visita.programada_para
-            visita.atrasado = (
-                visita.estado == Visita.Estado.PENDIENTE
-                and fecha is not None
-                and fecha < hoy
-            )
+            visita.atrasado = es_atrasado(visita, hoy)
             if visita.atrasado:
                 atrasadas.append(visita)
             elif visita.estado == Visita.Estado.ABIERTA or fecha == hoy:
@@ -197,7 +196,7 @@ class ListadoVisitas(
         empresa = self.request.empresa
         contexto["empleados"] = empleados_de_empresa(empresa.pk)
         contexto["sitios"] = Sitio.objects.de_empresa(empresa).order_by("nombre")
-        contexto["estados"] = Visita.Estado.choices
+        contexto["estados"] = [*Visita.Estado.choices, ETIQUETA_ATRASADO]
         contexto["incidencias"] = INCIDENCIAS
 
         # Las incidencias sin revisar van arriba y no se repiten en los grupos.

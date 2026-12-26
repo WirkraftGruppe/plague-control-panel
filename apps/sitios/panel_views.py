@@ -37,6 +37,7 @@ from apps.clientes.models import Cliente
 from apps.panel.listados import ListadoPanelMixin
 from apps.panel.mapa import ORIGEN_TESELAS
 from apps.servicios.models import TipoServicio
+from apps.visitas.consultas_turnos import condicion_atrasado
 from apps.visitas.coordinacion import nombre_de_empleado as _nombre_de
 from apps.visitas.models import ItemTurno, PuntoNoRevisado, Revision, Visita
 from apps.visitas.services import condicion_incidencia_sin_revisar
@@ -255,11 +256,7 @@ class SitioListado(AdministradorRequeridoMixin, ListadoPanelMixin):
             .select_related("sitio", "empleado")
             .annotate(
                 atrasado=Case(
-                    When(
-                        estado=Visita.Estado.PENDIENTE,
-                        programada_para__lt=hoy,
-                        then=Value(True),
-                    ),
+                    When(condicion_atrasado(hoy), then=Value(True)),
                     default=Value(False),
                     output_field=BooleanField(),
                 ),

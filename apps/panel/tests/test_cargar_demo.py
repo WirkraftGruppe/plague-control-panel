@@ -52,6 +52,20 @@ def _empresa_demo():
     return Empresa.objects.get(nombre=EMPRESA_DEMO)
 
 
+def _como_sqlite():
+    """Pasa la guarda de SQLite: estas pruebas corren también contra Postgres."""
+    return mock.patch("apps.panel.demo._es_sqlite", new=lambda config: True)
+
+
+class SobreSQLiteMixin:
+    """Activa `_como_sqlite` en toda la clase, incluido `setUpTestData`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.enterClassContext(_como_sqlite())
+        super().setUpClass()
+
+
 @override_settings(MEDIA_ROOT=MEDIA_DEMO)
 class CargarDemoTests(TestCase):
     """Guardas de entorno, cuentas demo y limpieza ante una falla."""
@@ -65,6 +79,7 @@ class CargarDemoTests(TestCase):
         call_command("cargar_demo", stdout=StringIO())
 
     @override_settings(DEBUG=True)
+    @_como_sqlite()
     def test_falla_tardia_no_deja_planos_huerfanos(self):
         with (
             tempfile.TemporaryDirectory() as media,
@@ -117,6 +132,7 @@ class CargarDemoTests(TestCase):
         self.assertFalse(User.objects.exists())
 
     @override_settings(DEBUG=True)
+    @_como_sqlite()
     def test_no_carga_contenido_del_sitio_publico(self):
         self.assertNotIn("web", {c.label for c in django_apps.get_app_configs()})
         self._cargar()
@@ -125,6 +141,7 @@ class CargarDemoTests(TestCase):
         )
 
     @override_settings(DEBUG=True)
+    @_como_sqlite()
     def test_carga_tipos_de_servicio_si_no_hay(self):
         self.assertEqual(_total(TipoServicio), 0)
         self._cargar()
@@ -145,6 +162,7 @@ class CargarDemoTests(TestCase):
         )
 
     @override_settings(DEBUG=True)
+    @_como_sqlite()
     def test_avisa_usuario_demo_existente_sin_modificarlo(self):
         previo = User.objects.create_user(
             "demo-admin",
@@ -163,7 +181,7 @@ class CargarDemoTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=MEDIA_DEMO, DEBUG=True)
-class CargarDemoClienteTests(TestCase):
+class CargarDemoClienteTests(SobreSQLiteMixin, TestCase):
     """Contenido, historia, marca y recreación de los datos de la demo."""
 
     @classmethod
@@ -345,7 +363,7 @@ class CargarDemoClienteTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=MEDIA_DEMO, DEBUG=True)
-class CargarDemoStockTests(TestCase):
+class CargarDemoStockTests(SobreSQLiteMixin, TestCase):
     """Productos con unidades, ingreso inicial y consumo de cada aplicado."""
 
     @classmethod
@@ -413,7 +431,7 @@ class CargarDemoStockTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=MEDIA_DEMO, DEBUG=True)
-class CargarDemoTurnosTests(TestCase):
+class CargarDemoTurnosTests(SobreSQLiteMixin, TestCase):
     """Turnos de la demo y servicios, frecuencias y vencimientos por punto."""
 
     @classmethod
@@ -453,7 +471,7 @@ class CargarDemoTurnosTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=MEDIA_DEMO, DEBUG=True)
-class DosEmpresasDemoTests(TestCase):
+class DosEmpresasDemoTests(SobreSQLiteMixin, TestCase):
     """La demo crea dos empresas con datos y usuarios propios."""
 
     @classmethod
@@ -509,7 +527,7 @@ class DosEmpresasDemoTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=MEDIA_DEMO, DEBUG=True)
-class CargarDemoCoordinacionTests(TestCase):
+class CargarDemoCoordinacionTests(SobreSQLiteMixin, TestCase):
     """Datos para coordinar operarios: segundo operario y dosis de los productos."""
 
     @classmethod
